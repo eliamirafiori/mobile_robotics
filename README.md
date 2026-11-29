@@ -10,30 +10,6 @@ docker build -t drone-swarm-mujoco .
 
 ### Heuristic
 
-```powershell
-docker run --rm -it --gpus all `
-  -e MUJOCO_GL=egl `
-  -v "${PWD}:/workspace" `
-  drone-swarm-mujoco `
-  python swarm_coverage.py --mode headless --algo voronoi --steps 1500
-```
-
-```powershell
-docker run --rm -it --gpus all `
-  -e MUJOCO_GL=egl `
-  -v "${PWD}:/workspace" `
-  drone-swarm-mujoco `
-  python src/run_swarm.py --mode headless --algo voronoi --steps 1500
-```
-
-```powershell
-docker run --rm -it --gpus all `
-  -e MUJOCO_GL=egl `
-  -v "${PWD}:/workspace" `
-  drone-swarm-mujoco `
-  python src/run_swarm.py --mode headless --scenario charging --algo charge_test --steps 1500
-```
-
 #### Generate a Reusable Dataset of $N$ Random Maps
 
 ```powershell

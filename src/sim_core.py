@@ -33,7 +33,6 @@ import imageio.v3 as iio
 import mujoco
 import numpy as np
 
-
 # =====================================================================
 # 1. POLYGON GEOMETRY ENGINE (COMPLEX & CONCAVE ARENA SHAPES)
 # =====================================================================
@@ -315,7 +314,9 @@ class MapSpec:
             if not self.hole_polygons:
                 self.hole_polygons = [h.tolist() for h in holes]
         if self.wall_mode not in ("soft", "hard"):
-            raise ValueError(f"wall_mode must be 'soft' or 'hard', got '{self.wall_mode}'.")
+            raise ValueError(
+                f"wall_mode must be 'soft' or 'hard', got '{self.wall_mode}'."
+            )
 
     @property
     def outer_poly_np(self) -> np.ndarray:
@@ -323,7 +324,9 @@ class MapSpec:
 
     @property
     def hole_polys_np(self) -> List[np.ndarray]:
-        return [np.asarray(h, dtype=np.float64) for h in self.hole_polygons if len(h) >= 3]
+        return [
+            np.asarray(h, dtype=np.float64) for h in self.hole_polygons if len(h) >= 3
+        ]
 
     @property
     def wall_height(self) -> float:
@@ -408,24 +411,93 @@ class MapSpec:
 
         if preset == "urban":
             raw_obstacles = [
-                ObstacleSpec("box", [-3.5 * scale, 3.0 * scale, 1.4], [1.4 * scale, 1.4 * scale, 1.4], name="bldg_1"),
-                ObstacleSpec("box", [3.5 * scale, -3.0 * scale, 1.6], [1.5 * scale, 1.2 * scale, 1.6], name="bldg_2"),
-                ObstacleSpec("box", [3.2 * scale, 3.5 * scale, 1.2], [1.2 * scale, 1.2 * scale, 1.2], rgba=[0.42, 0.35, 0.35, 1.0], name="bldg_3"),
-                ObstacleSpec("box", [-3.8 * scale, -3.5 * scale, 1.5], [1.1 * scale, 1.6 * scale, 1.5], rgba=[0.35, 0.42, 0.40, 1.0], name="bldg_4"),
-                ObstacleSpec("cylinder", [0.0, 0.0, 1.1], [0.9 * scale, 1.1], rgba=[0.45, 0.45, 0.50, 1.0], name="monument"),
+                ObstacleSpec(
+                    "box",
+                    [-3.5 * scale, 3.0 * scale, 1.4],
+                    [1.4 * scale, 1.4 * scale, 1.4],
+                    name="bldg_1",
+                ),
+                ObstacleSpec(
+                    "box",
+                    [3.5 * scale, -3.0 * scale, 1.6],
+                    [1.5 * scale, 1.2 * scale, 1.6],
+                    name="bldg_2",
+                ),
+                ObstacleSpec(
+                    "box",
+                    [3.2 * scale, 3.5 * scale, 1.2],
+                    [1.2 * scale, 1.2 * scale, 1.2],
+                    rgba=[0.42, 0.35, 0.35, 1.0],
+                    name="bldg_3",
+                ),
+                ObstacleSpec(
+                    "box",
+                    [-3.8 * scale, -3.5 * scale, 1.5],
+                    [1.1 * scale, 1.6 * scale, 1.5],
+                    rgba=[0.35, 0.42, 0.40, 1.0],
+                    name="bldg_4",
+                ),
+                ObstacleSpec(
+                    "cylinder",
+                    [0.0, 0.0, 1.1],
+                    [0.9 * scale, 1.1],
+                    rgba=[0.45, 0.45, 0.50, 1.0],
+                    name="monument",
+                ),
             ]
         elif preset == "ruins":
             raw_obstacles = [
-                ObstacleSpec("box", [-2.5 * scale, 0.0, 0.9], [0.3 * scale, 3.2 * scale, 0.9], rgba=[0.50, 0.42, 0.35, 1.0], name="wall_1"),
-                ObstacleSpec("box", [2.5 * scale, 1.5 * scale, 0.8], [2.2 * scale, 0.3 * scale, 0.8], rgba=[0.50, 0.42, 0.35, 1.0], name="wall_2"),
-                ObstacleSpec("box", [1.0 * scale, -3.0 * scale, 0.6], [1.5 * scale, 1.0 * scale, 0.6], euler=[15.0, 20.0, 35.0], rgba=[0.45, 0.40, 0.35, 1.0], name="rubble_1"),
-                ObstacleSpec("cylinder", [-4.5 * scale, 4.0 * scale, 1.5], [0.6 * scale, 1.5], rgba=[0.55, 0.50, 0.45, 1.0], name="pillar_1"),
-                ObstacleSpec("cylinder", [4.5 * scale, -4.0 * scale, 1.3], [0.7 * scale, 1.3], rgba=[0.55, 0.50, 0.45, 1.0], name="pillar_2"),
+                ObstacleSpec(
+                    "box",
+                    [-2.5 * scale, 0.0, 0.9],
+                    [0.3 * scale, 3.2 * scale, 0.9],
+                    rgba=[0.50, 0.42, 0.35, 1.0],
+                    name="wall_1",
+                ),
+                ObstacleSpec(
+                    "box",
+                    [2.5 * scale, 1.5 * scale, 0.8],
+                    [2.2 * scale, 0.3 * scale, 0.8],
+                    rgba=[0.50, 0.42, 0.35, 1.0],
+                    name="wall_2",
+                ),
+                ObstacleSpec(
+                    "box",
+                    [1.0 * scale, -3.0 * scale, 0.6],
+                    [1.5 * scale, 1.0 * scale, 0.6],
+                    euler=[15.0, 20.0, 35.0],
+                    rgba=[0.45, 0.40, 0.35, 1.0],
+                    name="rubble_1",
+                ),
+                ObstacleSpec(
+                    "cylinder",
+                    [-4.5 * scale, 4.0 * scale, 1.5],
+                    [0.6 * scale, 1.5],
+                    rgba=[0.55, 0.50, 0.45, 1.0],
+                    name="pillar_1",
+                ),
+                ObstacleSpec(
+                    "cylinder",
+                    [4.5 * scale, -4.0 * scale, 1.3],
+                    [0.7 * scale, 1.3],
+                    rgba=[0.55, 0.50, 0.45, 1.0],
+                    name="pillar_2",
+                ),
             ]
         elif preset == "corridors":
             raw_obstacles = [
-                ObstacleSpec("box", [0.0, 3.6 * scale, 1.2], [1.3 * scale, 1.0 * scale, 1.2], name="obs_north"),
-                ObstacleSpec("box", [0.0, -3.6 * scale, 1.2], [1.3 * scale, 1.0 * scale, 1.2], name="obs_south"),
+                ObstacleSpec(
+                    "box",
+                    [0.0, 3.6 * scale, 1.2],
+                    [1.3 * scale, 1.0 * scale, 1.2],
+                    name="obs_north",
+                ),
+                ObstacleSpec(
+                    "box",
+                    [0.0, -3.6 * scale, 1.2],
+                    [1.3 * scale, 1.0 * scale, 1.2],
+                    name="obs_south",
+                ),
             ]
         elif preset == "custom_mesh":
             if not mesh_file or not os.path.exists(mesh_file):
@@ -437,8 +509,16 @@ class MapSpec:
 
         # Keep only preset obstacles that sit cleanly inside the chosen arena shape
         obstacles = [
-            o for o in raw_obstacles
-            if bool(points_in_arena(np.array([o.pos[:2]]), outer, holes, margin=o.footprint_radius() + 0.5)[0])
+            o
+            for o in raw_obstacles
+            if bool(
+                points_in_arena(
+                    np.array([o.pos[:2]]),
+                    outer,
+                    holes,
+                    margin=o.footprint_radius() + 0.5,
+                )[0]
+            )
         ]
 
         stations = place_charging_stations(
@@ -480,9 +560,7 @@ class MapSpec:
         Ensures obstacles and charging pads stay strictly inside the shape walls.
         """
         rng = np.random.default_rng(seed)
-        chosen_shape = (
-            str(rng.choice(AVAILABLE_SHAPES)) if shape == "random" else shape
-        )
+        chosen_shape = str(rng.choice(AVAILABLE_SHAPES)) if shape == "random" else shape
         outer, holes = make_shape_polygons(chosen_shape, size=size)
         pad_radius = 0.85
 
@@ -520,7 +598,11 @@ class MapSpec:
 
                 # Must sit inside arena polygon with clearance from outer & hole walls
                 wall_clearance = bound_r + max(0.85, 0.9 * scale)
-                if not bool(points_in_arena(np.array([[cx, cy]]), outer, holes, margin=wall_clearance)[0]):
+                if not bool(
+                    points_in_arena(
+                        np.array([[cx, cy]]), outer, holes, margin=wall_clearance
+                    )[0]
+                ):
                     continue
 
                 # Must stay clear of charging pads
@@ -531,7 +613,8 @@ class MapSpec:
 
                 # Must not overlap existing obstacles (leave fly-through corridors)
                 if any(
-                    np.hypot(cx - ex.pos[0], cy - ex.pos[1]) < (bound_r + ex.footprint_radius() + 1.1)
+                    np.hypot(cx - ex.pos[0], cy - ex.pos[1])
+                    < (bound_r + ex.footprint_radius() + 1.1)
                     for ex in obstacles
                 ):
                     continue
@@ -615,7 +698,9 @@ class MapSpec:
                 if fn.lower().endswith(".json")
             )
             if not files:
-                raise FileNotFoundError(f"No .json map files found in directory '{path}'.")
+                raise FileNotFoundError(
+                    f"No .json map files found in directory '{path}'."
+                )
             return [cls.load_json(fp) for fp in files]
 
         if os.path.isfile(path):
@@ -674,7 +759,9 @@ def place_charging_stations(
     # Pull pads slightly inward from extreme corners so drones approach from all sides
     if num_stations == 1:
         centroid = np.mean(valid_pts, axis=0)
-        return valid_pts[int(np.argmin(np.linalg.norm(valid_pts - centroid, axis=1))) :][:1]
+        return valid_pts[
+            int(np.argmin(np.linalg.norm(valid_pts - centroid, axis=1))) :
+        ][:1]
 
     # Prefer points near 60% of arena reach along the east-west axis when available
     anchor = np.array([-arena_size * 0.30, 0.0])
@@ -695,9 +782,13 @@ class SimConfig:
     battery_enabled: bool = False  # Toggle battery drain & charging scenario
     failure_step: Optional[int] = None  # Optional forced failure step (e.g. 500)
     sensor_type: str = "stereo"  # "mono" or "stereo"
-    comm_radius: Optional[float] = None  # None -> auto-scales to max(9.0, 0.6 * map.size)
+    comm_radius: Optional[float] = (
+        None  # None -> auto-scales to max(9.0, 0.6 * map.size)
+    )
     cruise_altitude: float = 2.4
-    enable_astar_routing: Optional[bool] = None  # None -> auto-ON for hard walls, OFF for soft
+    enable_astar_routing: Optional[bool] = (
+        None  # None -> auto-ON for hard walls, OFF for soft
+    )
     battery_drain_base: float = 0.045  # % per physics step (hover/avionics)
     battery_drain_vel: float = 0.025  # extra % per physics step at max speed
     battery_charge_rate: float = 0.35  # % per physics step on pad (35%/sec)
@@ -769,22 +860,30 @@ class CoverageGrid:
         coords = np.linspace(-half + step, half - step, self.resolution)
         gx, gy = np.meshgrid(coords, coords)
 
-        self.cell_centers = np.stack([gx.ravel(), gy.ravel()], axis=-1).astype(np.float64)
+        self.cell_centers = np.stack([gx.ravel(), gy.ravel()], axis=-1).astype(
+            np.float64
+        )
         self.num_cells = len(self.cell_centers)
         self.ground_points_3d = np.column_stack(
             [self.cell_centers, np.full(self.num_cells, 0.02, dtype=np.float64)]
         )
 
         if self.outer_polygon is None or len(self.outer_polygon) < 3:
-            self.outer_polygon, self.hole_polygons = make_shape_polygons("square", size=self.size)
+            self.outer_polygon, self.hole_polygons = make_shape_polygons(
+                "square", size=self.size
+            )
 
         # Mask of cells strictly inside the arena polygon (and outside any holes)
         self.in_arena_cells = points_in_arena(
             self.cell_centers, self.outer_polygon, self.hole_polygons, margin=0.0
         )
 
-        self.drone_sole_visited = np.zeros((self.num_drones, self.num_cells), dtype=bool)
-        self.drone_belief_uncertainty = np.ones((self.num_drones, self.num_cells), dtype=np.float32)
+        self.drone_sole_visited = np.zeros(
+            (self.num_drones, self.num_cells), dtype=bool
+        )
+        self.drone_belief_uncertainty = np.ones(
+            (self.num_drones, self.num_cells), dtype=np.float32
+        )
         self.cell_owner = np.full(self.num_cells, -1, dtype=np.int32)
 
         # Initialize exterior/hole cells as non-free with 0 uncertainty
@@ -811,14 +910,20 @@ class CoverageGrid:
                 self.drone_belief_uncertainty[:, idx] = 0.0
 
         # Track only interior obstacle centers (not exterior void) for local repulsion
-        self.obstacle_centers = self.cell_centers[self.in_arena_cells & (~self.free_cells)]
+        self.obstacle_centers = self.cell_centers[
+            self.in_arena_cells & (~self.free_cells)
+        ]
         self.total_free_cells = max(1, int(np.sum(self.free_cells)))
 
     def xy_to_rc(self, xy: np.ndarray) -> Tuple[int, int]:
         """Maps world `[x, y]` to grid `(row, col)` indices."""
         half = self.size * 0.5
-        col = int(np.clip(np.floor((xy[0] + half) / self.cell_size), 0, self.resolution - 1))
-        row = int(np.clip(np.floor((xy[1] + half) / self.cell_size), 0, self.resolution - 1))
+        col = int(
+            np.clip(np.floor((xy[0] + half) / self.cell_size), 0, self.resolution - 1)
+        )
+        row = int(
+            np.clip(np.floor((xy[1] + half) / self.cell_size), 0, self.resolution - 1)
+        )
         return row, col
 
     def rc_to_xy(self, row: int, col: int) -> np.ndarray:
@@ -899,22 +1004,47 @@ class CoverageGrid:
                 hits = np.empty(n_rays, dtype=np.float64)
                 geoms = np.empty(n_rays, dtype=np.int32)
                 mujoco.mj_multiRay(
-                    model, data, origin, dirs.ravel(), None, 1, body_ids[d.id],
-                    geoms, hits, None, n_rays, cam_spec.max_depth + 1.0,
+                    model,
+                    data,
+                    origin,
+                    dirs.ravel(),
+                    None,
+                    1,
+                    body_ids[d.id],
+                    geoms,
+                    hits,
+                    None,
+                    n_rays,
+                    cam_spec.max_depth + 1.0,
                 )
                 clear = (hits < 0.0) | (hits >= (lengths - 0.15))
             else:
-                clear = np.array([
-                    (hd := mujoco.mj_ray(model, data, origin, dirs[k], None, 1, body_ids[d.id], geom_out)) < 0.0
-                    or hd >= (lengths[k] - 0.15)
-                    for k in range(n_rays)
-                ])
+                clear = np.array(
+                    [
+                        (
+                            hd := mujoco.mj_ray(
+                                model,
+                                data,
+                                origin,
+                                dirs[k],
+                                None,
+                                1,
+                                body_ids[d.id],
+                                geom_out,
+                            )
+                        )
+                        < 0.0
+                        or hd >= (lengths[k] - 0.15)
+                        for k in range(n_rays)
+                    ]
+                )
 
             visible = cand_idx[clear]
             if len(visible) > 0:
                 self.drone_sole_visited[d.id, visible] = True
                 self.drone_belief_uncertainty[d.id, visible] = np.maximum(
-                    0.05, self.drone_belief_uncertainty[d.id, visible] * (1.0 - decay_rate)
+                    0.05,
+                    self.drone_belief_uncertainty[d.id, visible] * (1.0 - decay_rate),
                 )
 
         # Peer-to-peer CRDT uncertainty map merge within comm_radius
@@ -922,7 +1052,9 @@ class CoverageGrid:
         if len(active_ids) > 1:
             positions = np.array([drones[i].pos for i in active_ids])
             for idx_a, i in enumerate(active_ids):
-                dists = np.linalg.norm(positions[idx_a + 1 :] - positions[idx_a], axis=1)
+                dists = np.linalg.norm(
+                    positions[idx_a + 1 :] - positions[idx_a], axis=1
+                )
                 for offset, dist in enumerate(dists):
                     j = active_ids[idx_a + 1 + offset]
                     if dist <= drones[i].comm_radius:
@@ -970,7 +1102,10 @@ def apply_obstacle_clearance(
     wall_margin = min(0.55, grid.cell_size * 0.85)
     is_inside = bool(
         points_in_arena(
-            np.array([target_xy]), grid.outer_polygon, grid.hole_polygons, margin=wall_margin
+            np.array([target_xy]),
+            grid.outer_polygon,
+            grid.hole_polygons,
+            margin=wall_margin,
         )[0]
     )
     if not is_inside:
@@ -999,8 +1134,14 @@ class GridAStarRouter:
     """
 
     _NEIGHBORS = (
-        (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
-        (-1, -1, 1.4142), (-1, 1, 1.4142), (1, -1, 1.4142), (1, 1, 1.4142),
+        (-1, 0, 1.0),
+        (1, 0, 1.0),
+        (0, -1, 1.0),
+        (0, 1, 1.0),
+        (-1, -1, 1.4142),
+        (-1, 1, 1.4142),
+        (1, -1, 1.4142),
+        (1, 1, 1.4142),
     )
 
     def __init__(self, grid: CoverageGrid, wall_clearance: float = 0.55):
@@ -1035,8 +1176,16 @@ class GridAStarRouter:
         ts = np.linspace(0.0, 1.0, n_samples)[:, None]
         pts = p1[None, :] + ts * (p2 - p1)[None, :]
         half = self.grid.size * 0.5
-        cols = np.clip(np.floor((pts[:, 0] + half) / self.grid.cell_size).astype(int), 0, self.res - 1)
-        rows = np.clip(np.floor((pts[:, 1] + half) / self.grid.cell_size).astype(int), 0, self.res - 1)
+        cols = np.clip(
+            np.floor((pts[:, 0] + half) / self.grid.cell_size).astype(int),
+            0,
+            self.res - 1,
+        )
+        rows = np.clip(
+            np.floor((pts[:, 1] + half) / self.grid.cell_size).astype(int),
+            0,
+            self.res - 1,
+        )
         return bool(np.all(self.walkable[rows, cols]))
 
     def next_waypoint(self, start_xy: np.ndarray, goal_xy: np.ndarray) -> np.ndarray:
@@ -1063,7 +1212,13 @@ class GridAStarRouter:
                 nr, nc = cr + dr, cc + dc
                 if 0 <= nr < self.res and 0 <= nc < self.res and self.walkable[nr, nc]:
                     # Prevent diagonal corner-cutting through walls
-                    if dr != 0 and dc != 0 and not (self.walkable[cr + dr, cc] and self.walkable[cr, cc + dc]):
+                    if (
+                        dr != 0
+                        and dc != 0
+                        and not (
+                            self.walkable[cr + dr, cc] and self.walkable[cr, cc + dc]
+                        )
+                    ):
                         continue
                     nxt = (nr, nc)
                     tentative_g = curr_g + cost
@@ -1186,7 +1341,9 @@ class SwarmMetricsTracker:
         print("1. COVERAGE TIME:")
         for pct in (50, 80, 90, 95, 99):
             info = cov[f"time_to_{pct}_pct"]
-            val = f"{info['time_sec']}s (step {info['step']})" if info else "Not reached"
+            val = (
+                f"{info['time_sec']}s (step {info['step']})" if info else "Not reached"
+            )
             print(f"   - Time to {pct:3d}% coverage : {val}")
         print(
             f"   - Final coverage        : {cov['final_coverage_pct']:.1f}% "
@@ -1194,10 +1351,18 @@ class SwarmMetricsTracker:
         )
         print("2. BATTERY MANAGEMENT:")
         if report["battery_enabled"]:
-            print(f"   - Total energy drained  : {bat['total_energy_drained_pct']:.1f}% (across swarm)")
-            print(f"   - Final battery (avg/min): {bat['avg_final_battery_pct']:.1f}% / {bat['min_final_battery_pct']:.1f}%")
-            print(f"   - Charging dockings     : {bat['total_charging_dockings']} visits ({bat['total_charging_time_sec']:.2f}s total)")
-            print(f"   - Empty-battery crashes : {bat['battery_depletion_failures']} | Surviving: {bat['surviving_drones']}")
+            print(
+                f"   - Total energy drained  : {bat['total_energy_drained_pct']:.1f}% (across swarm)"
+            )
+            print(
+                f"   - Final battery (avg/min): {bat['avg_final_battery_pct']:.1f}% / {bat['min_final_battery_pct']:.1f}%"
+            )
+            print(
+                f"   - Charging dockings     : {bat['total_charging_dockings']} visits ({bat['total_charging_time_sec']:.2f}s total)"
+            )
+            print(
+                f"   - Empty-battery crashes : {bat['battery_depletion_failures']} | Surviving: {bat['surviving_drones']}"
+            )
         else:
             print("   - Battery simulation disabled (no_battery scenario)")
         print("=" * 70)
@@ -1261,7 +1426,9 @@ def build_mujoco_xml(
     assets_xml = ""
 
     # 1. Outer perimeter walls + inner hole walls (soft = 1.2m, hard = 3.5m)
-    wall_rgba = "0.55 0.28 0.28 0.72" if map_spec.wall_mode == "hard" else "0.40 0.42 0.48 0.50"
+    wall_rgba = (
+        "0.55 0.28 0.28 0.72" if map_spec.wall_mode == "hard" else "0.40 0.42 0.48 0.50"
+    )
     geom_parts = [
         polygon_to_walls_xml(
             map_spec.outer_poly_np,
@@ -1285,7 +1452,9 @@ def build_mujoco_xml(
         geom_parts.append(obs.to_xml(f"obs_{i}"))
 
     if map_spec.mesh_file and os.path.exists(map_spec.mesh_file):
-        assets_xml = f'<mesh name="custom_env_mesh" file="{map_spec.mesh_file}" scale="1 1 1"/>'
+        assets_xml = (
+            f'<mesh name="custom_env_mesh" file="{map_spec.mesh_file}" scale="1 1 1"/>'
+        )
         geom_parts.append(
             '<geom name="custom_3d_map" type="mesh" mesh="custom_env_mesh" pos="0 0 0" rgba="0.5 0.5 0.55 1"/>'
         )
@@ -1314,7 +1483,9 @@ def build_mujoco_xml(
     for i, (sx, sy) in enumerate(spawns):
         col = palette[i % len(palette)]
         if cam_spec.sensor_type == "mono":
-            cams = f'<camera name="cam_mono_{i}" pos="0 0 -0.06" fovy="{cam_spec.fovy}"/>'
+            cams = (
+                f'<camera name="cam_mono_{i}" pos="0 0 -0.06" fovy="{cam_spec.fovy}"/>'
+            )
         else:
             hb = cam_spec.baseline * 0.5
             cams = (
@@ -1332,10 +1503,12 @@ def build_mujoco_xml(
             <geom type="sphere" size="0.16" rgba="{col}" contype="0" conaffinity="0"/>
         </body>""")
 
-        actuators.append(f"""
+        actuators.append(
+            f"""
         <general name="fx_{i}" joint="joint_{i}" gear="1 0 0 0 0 0" ctrlrange="-25 25"/>
         <general name="fy_{i}" joint="joint_{i}" gear="0 1 0 0 0 0" ctrlrange="-25 25"/>
-        <general name="fz_{i}" joint="joint_{i}" gear="0 0 1 0 0 0" ctrlrange="-25 35"/>""")
+        <general name="fz_{i}" joint="joint_{i}" gear="0 0 1 0 0 0" ctrlrange="-25 35"/>"""
+        )
 
     tex_rep = max(4, int(round(map_spec.size * 0.5)))
     return f"""
@@ -1374,7 +1547,11 @@ def render_live_assignment_overlay(viewer_handle, grid: CoverageGrid) -> None:
         rgba[3] = 0.55 if visited[idx] else 0.18
         pos = np.array([grid.cell_centers[idx, 0], grid.cell_centers[idx, 1], 0.006])
         mujoco.mjv_initGeom(
-            scn.geoms[scn.ngeom], mujoco.mjtGeom.mjGEOM_BOX, tile_size, pos, eye,
+            scn.geoms[scn.ngeom],
+            mujoco.mjtGeom.mjGEOM_BOX,
+            tile_size,
+            pos,
+            eye,
             np.array(rgba, dtype=np.float32),
         )
         scn.ngeom += 1
@@ -1389,12 +1566,22 @@ class MultiDroneSlamExtractor:
         self.model = model
         self.cam_spec = cam_spec
         self.out_dir = out_dir
-        self.rgb_renderer = mujoco.Renderer(model, height=cam_spec.height, width=cam_spec.width)
-        self.depth_renderer = mujoco.Renderer(model, height=cam_spec.height, width=cam_spec.width)
+        self.rgb_renderer = mujoco.Renderer(
+            model, height=cam_spec.height, width=cam_spec.width
+        )
+        self.depth_renderer = mujoco.Renderer(
+            model, height=cam_spec.height, width=cam_spec.width
+        )
         self.depth_renderer.enable_depth_rendering()
 
         fy = (cam_spec.height * 0.5) / np.tan(np.deg2rad(cam_spec.fovy * 0.5))
-        self.K = np.array([[fy, 0.0, cam_spec.width * 0.5], [0.0, fy, cam_spec.height * 0.5], [0.0, 0.0, 1.0]])
+        self.K = np.array(
+            [
+                [fy, 0.0, cam_spec.width * 0.5],
+                [0.0, fy, cam_spec.height * 0.5],
+                [0.0, 0.0, 1.0],
+            ]
+        )
         self._mj_to_cv = np.diag([1.0, -1.0, -1.0])
 
         os.makedirs(out_dir, exist_ok=True)
@@ -1402,15 +1589,31 @@ class MultiDroneSlamExtractor:
             d_dir = os.path.join(out_dir, f"drone_{i}")
             os.makedirs(os.path.join(d_dir, "rgb"), exist_ok=True)
             os.makedirs(os.path.join(d_dir, "depth"), exist_ok=True)
-            with open(os.path.join(d_dir, "intrinsics.json"), "w", encoding="utf-8") as f:
-                json.dump({"width": cam_spec.width, "height": cam_spec.height, "K": self.K.tolist()}, f, indent=2)
+            with open(
+                os.path.join(d_dir, "intrinsics.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(
+                    {
+                        "width": cam_spec.width,
+                        "height": cam_spec.height,
+                        "K": self.K.tolist(),
+                    },
+                    f,
+                    indent=2,
+                )
 
-    def capture_step(self, data: mujoco.MjData, step_idx: int, drones: List[DroneState]) -> None:
+    def capture_step(
+        self, data: mujoco.MjData, step_idx: int, drones: List[DroneState]
+    ) -> None:
         ts = step_idx * self.model.opt.timestep
         for d in drones:
             if not d.active:
                 continue
-            cam_name = f"cam_mono_{d.id}" if self.cam_spec.sensor_type == "mono" else f"cam_left_{d.id}"
+            cam_name = (
+                f"cam_mono_{d.id}"
+                if self.cam_spec.sensor_type == "mono"
+                else f"cam_left_{d.id}"
+            )
             cam_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_CAMERA, cam_name)
 
             self.rgb_renderer.update_scene(data, camera=cam_name)
@@ -1425,16 +1628,25 @@ class MultiDroneSlamExtractor:
             d_dir = os.path.join(self.out_dir, f"drone_{d.id}")
             tag = f"{step_idx:06d}"
             iio.imwrite(os.path.join(d_dir, "rgb", f"{tag}.png"), rgb)
-            iio.imwrite(os.path.join(d_dir, "depth", f"{tag}.png"), np.clip(depth_m * 1000.0, 0, 65535).astype(np.uint16))
+            iio.imwrite(
+                os.path.join(d_dir, "depth", f"{tag}.png"),
+                np.clip(depth_m * 1000.0, 0, 65535).astype(np.uint16),
+            )
             with open(os.path.join(d_dir, "poses_se3.txt"), "a", encoding="utf-8") as f:
-                f.write(f"{ts:.4f} {tag} " + " ".join(f"{v:.6f}" for v in T_wc.ravel()) + "\n")
+                f.write(
+                    f"{ts:.4f} {tag} "
+                    + " ".join(f"{v:.6f}" for v in T_wc.ravel())
+                    + "\n"
+                )
 
     def close(self) -> None:
         self.rgb_renderer.close()
         self.depth_renderer.close()
 
 
-def save_coverage_report(grid: CoverageGrid, drones: List[DroneState], out_path: str) -> None:
+def save_coverage_report(
+    grid: CoverageGrid, drones: List[DroneState], out_path: str
+) -> None:
     """Saves a PNG showing individual and combined coverage maps + arena boundary outline."""
     try:
         import matplotlib
@@ -1455,28 +1667,56 @@ def save_coverage_report(grid: CoverageGrid, drones: List[DroneState], out_path:
                 closed = np.vstack([poly, poly[0]])
                 ax.plot(closed[:, 0], closed[:, 1], "w-", linewidth=1.2, alpha=0.85)
 
-        fig, axes = plt.subplots(1, len(drones) + 1, figsize=(3.6 * (len(drones) + 1), 3.8), dpi=140)
+        fig, axes = plt.subplots(
+            1, len(drones) + 1, figsize=(3.6 * (len(drones) + 1), 3.8), dpi=140
+        )
         for i, d in enumerate(drones):
             cov = grid.drone_sole_visited[i].reshape(res, res).astype(float)
             cov[obs_2d] = -0.35
             cov[outside_2d] = np.nan
             axes[i].set_facecolor("#181a1f")
-            axes[i].imshow(cov, cmap="viridis", vmin=-0.5, vmax=1.0, origin="lower", extent=[-half, half, -half, half])
+            axes[i].imshow(
+                cov,
+                cmap="viridis",
+                vmin=-0.5,
+                vmax=1.0,
+                origin="lower",
+                extent=[-half, half, -half, half],
+            )
             draw_outline(axes[i])
             if len(grid.charging_stations) > 0:
-                axes[i].plot(grid.charging_stations[:, 0], grid.charging_stations[:, 1], "gs", markersize=8)
+                axes[i].plot(
+                    grid.charging_stations[:, 0],
+                    grid.charging_stations[:, 1],
+                    "gs",
+                    markersize=8,
+                )
             axes[i].plot(d.pos[0], d.pos[1], "ro", markersize=7)
             bat_lbl = f" | Bat:{d.battery:.0f}%" if grid.battery_enabled else ""
-            axes[i].set_title(f"Drone {i}{bat_lbl}\n({grid.get_drone_coverage_pct(i):.1f}%)")
+            axes[i].set_title(
+                f"Drone {i}{bat_lbl}\n({grid.get_drone_coverage_pct(i):.1f}%)"
+            )
 
         comb = grid.combined_visited_map.reshape(res, res).astype(float)
         comb[obs_2d] = -0.35
         comb[outside_2d] = np.nan
         axes[-1].set_facecolor("#181a1f")
-        axes[-1].imshow(comb, cmap="plasma", vmin=-0.5, vmax=1.0, origin="lower", extent=[-half, half, -half, half])
+        axes[-1].imshow(
+            comb,
+            cmap="plasma",
+            vmin=-0.5,
+            vmax=1.0,
+            origin="lower",
+            extent=[-half, half, -half, half],
+        )
         draw_outline(axes[-1])
         if len(grid.charging_stations) > 0:
-            axes[-1].plot(grid.charging_stations[:, 0], grid.charging_stations[:, 1], "gs", markersize=9)
+            axes[-1].plot(
+                grid.charging_stations[:, 0],
+                grid.charging_stations[:, 1],
+                "gs",
+                markersize=9,
+            )
         for d in drones:
             axes[-1].plot(d.pos[0], d.pos[1], "wo", markersize=6)
         axes[-1].set_title(f"COMBINED\n({grid.combined_coverage_pct:.1f}%)")
@@ -1508,7 +1748,9 @@ class SwarmSimulator:
 
         if self.config.battery_enabled:
             if len(map_spec.charging_stations) > 0:
-                self.active_stations = np.asarray(map_spec.charging_stations, dtype=np.float64)
+                self.active_stations = np.asarray(
+                    map_spec.charging_stations, dtype=np.float64
+                )
             else:
                 self.active_stations = place_charging_stations(
                     num_stations=2,
@@ -1595,7 +1837,9 @@ class SwarmSimulator:
 
             on_pad = False
             if has_pads and d.pos[2] <= 0.45:
-                pad_dists = np.linalg.norm(self.grid.charging_stations - d.pos[:2], axis=1)
+                pad_dists = np.linalg.norm(
+                    self.grid.charging_stations - d.pos[:2], axis=1
+                )
                 on_pad = bool(np.min(pad_dists) <= self.grid.pad_radius)
 
             if on_pad and d.battery < 100.0:
@@ -1629,7 +1873,9 @@ class SwarmSimulator:
 
         slam = (
             MultiDroneSlamExtractor(
-                self.model, self.cam_spec, cfg.num_drones,
+                self.model,
+                self.cam_spec,
+                cfg.num_drones,
                 out_dir=os.path.join(cfg.output_dir, f"slam_{run_tag}"),
             )
             if cfg.save_slam_data
@@ -1679,7 +1925,9 @@ class SwarmSimulator:
                     ]
                     tgt = algo_fn(d, peers, self.grid)
                     d.target[:] = (
-                        tgt if tgt is not None else (d.pos[0], d.pos[1], cfg.cruise_altitude)
+                        tgt
+                        if tgt is not None
+                        else (d.pos[0], d.pos[1], cfg.cruise_altitude)
                     )
                     self.data.mocap_pos[i] = (d.target[0], d.target[1], 0.05)
 
@@ -1696,7 +1944,9 @@ class SwarmSimulator:
                 slam.capture_step(self.data, step, self.drones)
 
             for i, d in enumerate(self.drones):
-                acc = np.clip((self._nav_targets[i] - d.pos) * kp, -7.0, 7.0) - kd * d.vel
+                acc = (
+                    np.clip((self._nav_targets[i] - d.pos) * kp, -7.0, 7.0) - kd * d.vel
+                )
                 self.data.ctrl[i * 3 : i * 3 + 3] = [
                     mass * acc[0],
                     mass * acc[1],
@@ -1711,7 +1961,11 @@ class SwarmSimulator:
             if cfg.verbose and step % 250 == 0:
                 status = " | ".join(
                     f"D{i}:{self.grid.get_drone_coverage_pct(i):.0f}%"
-                    + (f"(B:{self.drones[i].battery:.0f}%)" if cfg.battery_enabled else "")
+                    + (
+                        f"(B:{self.drones[i].battery:.0f}%)"
+                        if cfg.battery_enabled
+                        else ""
+                    )
                     for i in range(cfg.num_drones)
                 )
                 print(f"Step {step:04d} | Combined: {cov_pct:5.1f}% | [{status}]")
@@ -1745,7 +1999,12 @@ class SwarmSimulator:
             slam.close()
 
         report = metrics.build_report(
-            steps_executed, self.grid, self.drones, algo_name, self.map_spec, cfg.battery_enabled
+            steps_executed,
+            self.grid,
+            self.drones,
+            algo_name,
+            self.map_spec,
+            cfg.battery_enabled,
         )
 
         if cfg.verbose:
@@ -1754,12 +2013,18 @@ class SwarmSimulator:
         if cfg.save_plots:
             os.makedirs(cfg.output_dir, exist_ok=True)
             save_coverage_report(
-                self.grid, self.drones, os.path.join(cfg.output_dir, f"coverage_{run_tag}.png")
+                self.grid,
+                self.drones,
+                os.path.join(cfg.output_dir, f"coverage_{run_tag}.png"),
             )
 
         if cfg.save_metrics:
             os.makedirs(cfg.output_dir, exist_ok=True)
-            with open(os.path.join(cfg.output_dir, f"metrics_{run_tag}.json"), "w", encoding="utf-8") as f:
+            with open(
+                os.path.join(cfg.output_dir, f"metrics_{run_tag}.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
                 json.dump(report, f, indent=2)
 
         return report
@@ -1787,7 +2052,9 @@ def run_benchmark_suite(
     `with_battery`), printing a summary table and saving CSV + JSON reports.
     """
     os.makedirs(out_dir, exist_ok=True)
-    template = base_config or SimConfig(mode="headless", save_plots=False, verbose=False)
+    template = base_config or SimConfig(
+        mode="headless", save_plots=False, verbose=False
+    )
     scenarios_list = list(scenarios)
     all_reports: List[dict] = []
 
@@ -1823,7 +2090,9 @@ def run_benchmark_suite(
                 all_reports.append(report)
                 cov = report["coverage_time_metrics"]
                 bat = report["battery_management_metrics"]
-                t95 = cov["time_to_95_pct"]["time_sec"] if cov["time_to_95_pct"] else "-"
+                t95 = (
+                    cov["time_to_95_pct"]["time_sec"] if cov["time_to_95_pct"] else "-"
+                )
                 print(
                     f"[{map_spec.name:<16} | {map_spec.shape:<7} | {scenario:<12} | {algo_name:<15}] "
                     f"Cov: {cov['final_coverage_pct']:5.1f}% | T95: {str(t95):>6}s | "
@@ -1837,12 +2106,27 @@ def run_benchmark_suite(
 
     csv_path = os.path.join(out_dir, "benchmark_summary.csv")
     fieldnames = [
-        "map_name", "shape", "wall_mode", "scenario_mode", "algorithm",
-        "grid_size_m", "grid_resolution", "num_obstacles",
-        "final_coverage_pct", "total_sim_time_sec",
-        "time_to_50_s", "time_to_80_s", "time_to_90_s", "time_to_95_s", "time_to_99_s",
-        "total_energy_drained_pct", "avg_final_battery_pct", "min_final_battery_pct",
-        "total_charging_dockings", "total_charging_time_sec", "battery_depletion_failures",
+        "map_name",
+        "shape",
+        "wall_mode",
+        "scenario_mode",
+        "algorithm",
+        "grid_size_m",
+        "grid_resolution",
+        "num_obstacles",
+        "final_coverage_pct",
+        "total_sim_time_sec",
+        "time_to_50_s",
+        "time_to_80_s",
+        "time_to_90_s",
+        "time_to_95_s",
+        "time_to_99_s",
+        "total_energy_drained_pct",
+        "avg_final_battery_pct",
+        "min_final_battery_pct",
+        "total_charging_dockings",
+        "total_charging_time_sec",
+        "battery_depletion_failures",
     ]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -1850,29 +2134,51 @@ def run_benchmark_suite(
         for r in all_reports:
             cov = r["coverage_time_metrics"]
             bat = r["battery_management_metrics"]
-            writer.writerow({
-                "map_name": r["map_name"],
-                "shape": r["shape"],
-                "wall_mode": r["wall_mode"],
-                "scenario_mode": r["scenario_mode"],
-                "algorithm": r["algorithm"],
-                "grid_size_m": r["grid_size_m"],
-                "grid_resolution": r["grid_resolution"],
-                "num_obstacles": r["num_obstacles"],
-                "final_coverage_pct": cov["final_coverage_pct"],
-                "total_sim_time_sec": cov["total_sim_time_sec"],
-                "time_to_50_s": cov["time_to_50_pct"]["time_sec"] if cov["time_to_50_pct"] else "",
-                "time_to_80_s": cov["time_to_80_pct"]["time_sec"] if cov["time_to_80_pct"] else "",
-                "time_to_90_s": cov["time_to_90_pct"]["time_sec"] if cov["time_to_90_pct"] else "",
-                "time_to_95_s": cov["time_to_95_pct"]["time_sec"] if cov["time_to_95_pct"] else "",
-                "time_to_99_s": cov["time_to_99_pct"]["time_sec"] if cov["time_to_99_pct"] else "",
-                "total_energy_drained_pct": bat["total_energy_drained_pct"],
-                "avg_final_battery_pct": bat["avg_final_battery_pct"],
-                "min_final_battery_pct": bat["min_final_battery_pct"],
-                "total_charging_dockings": bat["total_charging_dockings"],
-                "total_charging_time_sec": bat["total_charging_time_sec"],
-                "battery_depletion_failures": bat["battery_depletion_failures"],
-            })
+            writer.writerow(
+                {
+                    "map_name": r["map_name"],
+                    "shape": r["shape"],
+                    "wall_mode": r["wall_mode"],
+                    "scenario_mode": r["scenario_mode"],
+                    "algorithm": r["algorithm"],
+                    "grid_size_m": r["grid_size_m"],
+                    "grid_resolution": r["grid_resolution"],
+                    "num_obstacles": r["num_obstacles"],
+                    "final_coverage_pct": cov["final_coverage_pct"],
+                    "total_sim_time_sec": cov["total_sim_time_sec"],
+                    "time_to_50_s": (
+                        cov["time_to_50_pct"]["time_sec"]
+                        if cov["time_to_50_pct"]
+                        else ""
+                    ),
+                    "time_to_80_s": (
+                        cov["time_to_80_pct"]["time_sec"]
+                        if cov["time_to_80_pct"]
+                        else ""
+                    ),
+                    "time_to_90_s": (
+                        cov["time_to_90_pct"]["time_sec"]
+                        if cov["time_to_90_pct"]
+                        else ""
+                    ),
+                    "time_to_95_s": (
+                        cov["time_to_95_pct"]["time_sec"]
+                        if cov["time_to_95_pct"]
+                        else ""
+                    ),
+                    "time_to_99_s": (
+                        cov["time_to_99_pct"]["time_sec"]
+                        if cov["time_to_99_pct"]
+                        else ""
+                    ),
+                    "total_energy_drained_pct": bat["total_energy_drained_pct"],
+                    "avg_final_battery_pct": bat["avg_final_battery_pct"],
+                    "min_final_battery_pct": bat["min_final_battery_pct"],
+                    "total_charging_dockings": bat["total_charging_dockings"],
+                    "total_charging_time_sec": bat["total_charging_time_sec"],
+                    "battery_depletion_failures": bat["battery_depletion_failures"],
+                }
+            )
 
     print(f"-> Saved benchmark reports to '{csv_path}' and '{json_path}'")
     return all_reports

@@ -73,7 +73,9 @@ def resolve_benchmark_maps(args: argparse.Namespace) -> List[MapSpec]:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Decentralized Drone Swarm Testbed (Complex Shapes)")
+    parser = argparse.ArgumentParser(
+        description="Decentralized Drone Swarm Testbed (Complex Shapes)"
+    )
 
     # Execution mode flags
     parser.add_argument(
@@ -89,7 +91,9 @@ if __name__ == "__main__":
     )
 
     # Algorithm selection
-    parser.add_argument("--algo", type=str, default="battery_patrol", choices=list_algorithms())
+    parser.add_argument(
+        "--algo", type=str, default="battery_patrol", choices=list_algorithms()
+    )
     parser.add_argument("--algos", nargs="+", default=None, choices=list_algorithms())
 
     # Map, Shape & Dataset specification
@@ -120,23 +124,46 @@ if __name__ == "__main__":
         choices=["soft", "hard"],
         help="'soft' = 1.2m geofence walls; 'hard' = 3.5m no-fly walls with automatic A* corner routing",
     )
-    parser.add_argument("--dataset", type=str, default=None, help="Directory or JSON file of maps")
-    parser.add_argument("--num-maps", type=int, default=7, help="Number of random maps to generate")
-    parser.add_argument("--obstacles", type=int, default=4, help="Obstacle count for random maps")
-    parser.add_argument("--stations", type=int, default=2, help="Charging station count")
+    parser.add_argument(
+        "--dataset", type=str, default=None, help="Directory or JSON file of maps"
+    )
+    parser.add_argument(
+        "--num-maps", type=int, default=7, help="Number of random maps to generate"
+    )
+    parser.add_argument(
+        "--obstacles", type=int, default=4, help="Obstacle count for random maps"
+    )
+    parser.add_argument(
+        "--stations", type=int, default=2, help="Charging station count"
+    )
     parser.add_argument("--seed", type=int, default=42, help="Base random seed")
-    parser.add_argument("--mesh-file", type=str, default=None, help="Optional .stl/.obj mesh")
+    parser.add_argument(
+        "--mesh-file", type=str, default=None, help="Optional .stl/.obj mesh"
+    )
 
     # Simulation parameters
-    parser.add_argument("--mode", type=str, default="headless", choices=["headless", "visual"])
-    parser.add_argument("--sensor", type=str, default="stereo", choices=["mono", "stereo"])
+    parser.add_argument(
+        "--mode", type=str, default="headless", choices=["headless", "visual"]
+    )
+    parser.add_argument(
+        "--sensor", type=str, default="stereo", choices=["mono", "stereo"]
+    )
     parser.add_argument("--drones", type=int, default=4)
     parser.add_argument("--grid-size", type=float, default=20.0)
     parser.add_argument("--grid-res", type=int, default=40)
     parser.add_argument("--steps", type=int, default=2500)
-    parser.add_argument("--battery", action="store_true", help="Enable battery & charging (single run)")
-    parser.add_argument("--failure-step", type=int, default=None, help="Optional step to disable Drone 0")
-    parser.add_argument("--out-dir", type=str, default="results", help="Output directory")
+    parser.add_argument(
+        "--battery", action="store_true", help="Enable battery & charging (single run)"
+    )
+    parser.add_argument(
+        "--failure-step",
+        type=int,
+        default=None,
+        help="Optional step to disable Drone 0",
+    )
+    parser.add_argument(
+        "--out-dir", type=str, default="results", help="Output directory"
+    )
 
     args = parser.parse_args()
 
@@ -153,7 +180,9 @@ if __name__ == "__main__":
             wall_mode=args.wall_mode,
             base_seed=args.seed,
         )
-        print(f"-> Generated {len(maps)} maps ({', '.join(shape_pool)}) in '{args.generate_dataset}/'")
+        print(
+            f"-> Generated {len(maps)} maps ({', '.join(shape_pool)}) in '{args.generate_dataset}/'"
+        )
 
     elif args.benchmark:
         maps = resolve_benchmark_maps(args)
