@@ -22,7 +22,7 @@ docker run --rm -it --gpus all -e MUJOCO_GL=egl -v "${PWD}:/workspace" drone-swa
 ```powershell
 docker run --rm -it --gpus all -e MUJOCO_GL=egl -v "${PWD}:/workspace" drone-swarm-mujoco `
   python src/run_swarm.py --benchmark --dataset complex_maps `
-  --algos voronoi frontier patrol battery_patrol battery_voronoi `
+  --algos voronoi frontier patrol battery_patrol battery_voronoi ergodic_basic `
   --steps 3500 --out-dir complex_benchmark_results
 ```
 

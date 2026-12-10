@@ -1,0 +1,44 @@
+{
+  "algorithm": "ergodic_basic",
+  "map_name": "map_000",
+  "shape": "square",
+  "wall_mode": "soft",
+  "scenario_mode": "with_battery",
+  "battery_enabled": true,
+  "num_drones": 4,
+  "grid_size_m": 20.0,
+  "grid_resolution": 40,
+  "num_obstacles": 3,
+  "num_charging_stations": 2,
+  "coverage_time_metrics": {
+    "final_coverage_pct": 97.61,
+    "total_steps_run": 2449,
+    "total_sim_time_sec": 24.49,
+    "time_to_50_pct": {
+      "step": 428,
+      "time_sec": 4.28
+    },
+    "time_to_80_pct": {
+      "step": 1320,
+      "time_sec": 13.2
+    },
+    "time_to_90_pct": {
+      "step": 1480,
+      "time_sec": 14.8
+    },
+    "time_to_95_pct": {
+      "step": 2040,
+      "time_sec": 20.4
+    },
+    "time_to_99_pct": null
+  },
+  "battery_management_metrics": {
+    "total_energy_drained_pct": 400.07,
+    "avg_final_battery_pct": 0.0,
+    "min_final_battery_pct": 0.0,
+    "total_charging_dockings": 0,
+    "total_charging_time_sec": 0.0,
+    "battery_depletion_failures": 4,
+    "surviving_drones": "0/4"
+  }
+}
