@@ -10,6 +10,7 @@ Register any new algorithm with `@register_algorithm("name")`:
         return np.array([x, y, 2.4])
 """
 
+import heapq
 from typing import Callable, Dict, List, Optional, Tuple
 import numpy as np
 
@@ -51,42 +52,384 @@ def select_algorithms(names: Optional[List[str]] = None) -> Dict[str, AlgoFn]:
 
 
 # =====================================================================
-# SHARED BATTERY HELPER (OPTIONAL FOR BATTERY-AWARE ALGORITHMS)
+# SHARED COOPERATIVE & DISTANCE-AWARE BATTERY CONTROLLER
 # =====================================================================
+
+# Persistent per-drone memory across simulation ticks (auto-resets per episode)
+_BATTERY_MEMORY: Dict[int, dict] = {}
+
+# Cached obstacle-aware path distance fields from every free cell to each charging pad
+_PAD_DIST_CACHE: Dict[tuple, np.ndarray] = {}
+
+_CARDINAL_AND_DIAG = (
+    (-1, 0, 1.0),
+    (1, 0, 1.0),
+    (0, -1, 1.0),
+    (0, 1, 1.0),
+    (-1, -1, 1.41421356),
+    (-1, 1, 1.41421356),
+    (1, -1, 1.41421356),
+    (1, 1, 1.41421356),
+)
+
+
+def _get_pad_distance_field(grid: CoverageGrid) -> np.ndarray:
+    """
+    Computes and caches an `(num_pads, num_cells)` matrix of shortest navigable
+    path distances (in meters) around walls and obstacles to each charging station.
+    """
+    pads = grid.charging_stations
+    n_pads = len(pads)
+    if n_pads == 0:
+        return np.empty((0, grid.num_cells), dtype=np.float64)
+
+    cache_key = (
+        round(float(grid.size), 3),
+        int(grid.resolution),
+        int(np.sum(grid.free_cells)),
+        tuple(np.round(pads.ravel(), 3).tolist()),
+    )
+    cached = _PAD_DIST_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    res = grid.resolution
+    cell_size = float(grid.cell_size)
+    walkable = grid.free_cells.reshape(res, res)
+    euclid_all = np.linalg.norm(
+        pads[:, None, :] - grid.cell_centers[None, :, :], axis=2
+    )
+    dist_field = np.full((n_pads, grid.num_cells), np.inf, dtype=np.float64)
+
+    for p_idx in range(n_pads):
+        seed_cells = np.where(
+            grid.free_cells
+            & (euclid_all[p_idx] <= max(grid.pad_radius, cell_size * 1.2))
+        )[0]
+        if len(seed_cells) == 0:
+            seed_cells = np.array([int(np.argmin(euclid_all[p_idx]))], dtype=np.int64)
+
+        heap: List[Tuple[float, int, int]] = []
+        for idx in seed_cells:
+            d0 = float(euclid_all[p_idx, idx])
+            dist_field[p_idx, idx] = d0
+            heapq.heappush(heap, (d0, int(idx // res), int(idx % res)))
+
+        while heap:
+            cur_d, r, c = heapq.heappop(heap)
+            flat_idx = r * res + c
+            if cur_d > dist_field[p_idx, flat_idx]:
+                continue
+            for dr, dc, step_mult in _CARDINAL_AND_DIAG:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < res and 0 <= nc < res and walkable[nr, nc]:
+                    if (
+                        dr != 0
+                        and dc != 0
+                        and not (walkable[r + dr, c] and walkable[r, c + dc])
+                    ):
+                        continue
+                    n_flat = nr * res + nc
+                    nd = cur_d + step_mult * cell_size
+                    if nd < dist_field[p_idx, n_flat]:
+                        dist_field[p_idx, n_flat] = nd
+                        heapq.heappush(heap, (nd, nr, nc))
+
+        # Fallback for any isolated cell
+        unreachable = ~np.isfinite(dist_field[p_idx])
+        if np.any(unreachable):
+            dist_field[p_idx, unreachable] = euclid_all[p_idx, unreachable] * 1.35
+
+    if len(_PAD_DIST_CACHE) > 32:
+        _PAD_DIST_CACHE.clear()
+    _PAD_DIST_CACHE[cache_key] = dist_field
+    return dist_field
+
+
+def _query_pad_path_distances(xy: np.ndarray, grid: CoverageGrid) -> np.ndarray:
+    """Returns navigable path distances (m) from `xy` to all charging stations."""
+    dist_field = _get_pad_distance_field(grid)
+    if dist_field.shape[0] == 0:
+        return np.empty(0, dtype=np.float64)
+
+    r, c = grid.xy_to_rc(xy)
+    cell_idx = r * grid.resolution + c
+    if grid.free_cells[cell_idx]:
+        offset = float(np.linalg.norm(grid.cell_centers[cell_idx] - xy))
+        return dist_field[:, cell_idx] + offset
+
+    free_idx = np.where(grid.free_cells)[0]
+    if len(free_idx) == 0:
+        return np.linalg.norm(grid.charging_stations - xy, axis=1)
+    dists_to_free = np.linalg.norm(grid.cell_centers[free_idx] - xy, axis=1)
+    best_k = int(np.argmin(dists_to_free))
+    return dist_field[:, free_idx[best_k]] + float(dists_to_free[best_k])
+
+
+def _compute_rtb_energy_required(
+    path_dist_m: float, grid: CoverageGrid, pad_contention: int = 0
+) -> float:
+    """
+    Estimates battery % needed to travel `path_dist_m` to a pad, descend, and land
+    safely without depleting in mid-air.
+    Matches `sim_core.py` physics: v_cruise ~ 1.35 m/s, drain ~ 5.2%/s / scale.
+    """
+    scale = max(1.0, float(grid.size) / 16.0)
+    drain_per_sec = 5.2 / scale
+    transit_and_landing_sec = (path_dist_m / 1.35) + 1.85
+    # Extra hover buffer if multiple drones are sharing or queued for the same pad
+    queue_buffer = 3.5 * max(0, pad_contention)
+    safety_margin = 8.5 + queue_buffer
+    return float(transit_and_landing_sec * drain_per_sec + safety_margin)
+
+
+def _get_or_reset_battery_memory(ego: DroneState, grid: CoverageGrid) -> dict:
+    """Fetches per-drone RTB memory, resetting cleanly whenever a new episode starts."""
+    grid_sig = (
+        round(float(grid.size), 3),
+        int(grid.resolution),
+        int(grid.total_free_cells),
+        tuple(np.round(grid.charging_stations.ravel(), 3).tolist()),
+    )
+    mem = _BATTERY_MEMORY.get(ego.id)
+    new_episode = (
+        mem is None
+        or mem["grid_sig"] != grid_sig
+        or ego.energy_used < 0.25
+        or (not ego.is_charging and ego.battery > mem["last_battery"] + 10.0)
+    )
+    if new_episode:
+        mem = {
+            "grid_sig": grid_sig,
+            "last_battery": float(ego.battery),
+            "assigned_pad_idx": None,
+            "remembered_pad_dist": 0.0,
+            "remembered_rtb_energy": 30.0,
+            "rtb_committed": False,
+            "target_charge_pct": 92.0,
+            "mode": "explore",
+        }
+        _BATTERY_MEMORY[ego.id] = mem
+    mem["last_battery"] = float(ego.battery)
+    return mem
 
 
 def manage_battery_rtb(
     ego: DroneState,
-    grid: CoverageGrid,
-    low_thresh: float = 30.0,
-    resume_thresh: float = 95.0,
+    peers_or_grid,
+    grid: Optional[CoverageGrid] = None,
+    low_thresh: float = 25.0,
+    resume_thresh: float = 92.0,
 ) -> Optional[np.ndarray]:
     """
-    Return-To-Base (RTB) controller with landing hysteresis lock.
-    Returns a 3D charging waypoint if recharging is needed, or `None` to explore.
-    Automatically inactive when `grid.battery_enabled` is False or no pads exist.
+    Cooperative, Distance-Aware Return-To-Base (RTB) Battery Manager:
+    1. Remembers navigable path distance and required transit energy to the chosen pad
+       so drones never die while rushing back to recharge.
+    2. Compares active swarm battery margins (`battery - rtb_energy_needed`) and
+       proactively staggers charging onto free pads before multiple drones deplete
+       simultaneously and compete for limited pads.
+    3. Uses hysteresis latching, early pad yielding for critical peers, and
+       deconflicted pad landing slots to eliminate docking chattering.
     """
-    if not grid.battery_enabled or len(grid.charging_stations) == 0:
+    # Support both (ego, peers, grid, ...) and legacy (ego, grid, ...) call signatures
+    if isinstance(peers_or_grid, CoverageGrid) and grid is None:
+        grid = peers_or_grid
+        peers: List[DroneState] = []
+    else:
+        peers = list(peers_or_grid) if peers_or_grid is not None else []
+
+    if grid is None or not grid.battery_enabled or len(grid.charging_stations) == 0:
+        return None
+    if not ego.active:
         return None
 
-    pad_dists = np.linalg.norm(grid.charging_stations - ego.pos[:2], axis=1)
-    nearest_pad = grid.charging_stations[int(np.argmin(pad_dists))]
-    horiz_dist = float(np.linalg.norm(nearest_pad - ego.pos[:2]))
+    mem = _get_or_reset_battery_memory(ego, grid)
+    n_pads = len(grid.charging_stations)
+    active_drones = [ego] + [p for p in peers if p.active and p.id != ego.id]
+    n_active = len(active_drones)
 
-    # Keep locked on the pad until `resume_thresh` so floor-contact jitter never aborts charging
+    # 1. Compute obstacle-aware path distances to all charging pads for every active drone
+    all_path_dists: Dict[int, np.ndarray] = {
+        d.id: _query_pad_path_distances(d.pos[:2], grid) for d in active_drones
+    }
+    ego_path_dists = all_path_dists[ego.id]
+
+    # Estimate current pad occupancy/commitments from known peer states & memory
+    pad_load = np.zeros(n_pads, dtype=int)
+    busy_drone_ids = set()
+    for p in active_drones:
+        if p.id == ego.id:
+            continue
+        p_mem = _BATTERY_MEMORY.get(p.id)
+        p_nearest_pad = int(np.argmin(all_path_dists[p.id]))
+        p_rtb_req = _compute_rtb_energy_required(
+            float(all_path_dists[p.id][p_nearest_pad]), grid
+        )
+        p_is_busy = (
+            p.is_charging
+            or (p.pos[2] < 1.0 and p.battery < 90.0)
+            or (p_mem is not None and p_mem.get("rtb_committed", False))
+            or (p.battery <= p_rtb_req + 2.0)
+        )
+        if p_is_busy:
+            busy_drone_ids.add(p.id)
+            chosen_p = (
+                p_mem["assigned_pad_idx"]
+                if (p_mem is not None and p_mem.get("assigned_pad_idx") is not None)
+                else p_nearest_pad
+            )
+            if 0 <= chosen_p < n_pads:
+                pad_load[chosen_p] += 1
+
+    # 2. Select & remember the optimal charging pad (balancing path distance & queue load)
+    euclid_dists = np.linalg.norm(grid.charging_stations - ego.pos[:2], axis=1)
+    nearest_euclid_idx = int(np.argmin(euclid_dists))
     already_docking = (
-        (horiz_dist < 1.0) and (ego.pos[2] < 1.0) and (ego.battery < resume_thresh)
+        (float(euclid_dists[nearest_euclid_idx]) < grid.pad_radius + 0.15)
+        and (ego.pos[2] < 1.0)
+        and (ego.battery < mem["target_charge_pct"])
     )
-    needs_charge = (
-        (ego.battery <= low_thresh)
-        or (ego.is_charging and ego.battery < resume_thresh)
+
+    if ego.is_charging or already_docking:
+        pad_idx = nearest_euclid_idx
+    else:
+        pad_costs = ego_path_dists + 6.5 * pad_load
+        best_pad_idx = int(np.argmin(pad_costs))
+        prev_pad = mem["assigned_pad_idx"]
+        if (
+            mem["rtb_committed"]
+            and prev_pad is not None
+            and 0 <= prev_pad < n_pads
+            and pad_costs[prev_pad] <= pad_costs[best_pad_idx] + 5.0
+        ):
+            pad_idx = prev_pad
+        else:
+            pad_idx = best_pad_idx
+
+    mem["assigned_pad_idx"] = pad_idx
+    remembered_dist = float(ego_path_dists[pad_idx])
+    rtb_energy_needed = max(
+        low_thresh * 0.65,
+        _compute_rtb_energy_required(
+            remembered_dist, grid, pad_contention=int(pad_load[pad_idx])
+        ),
+    )
+    mem["remembered_pad_dist"] = remembered_dist
+    mem["remembered_rtb_energy"] = rtb_energy_needed
+
+    # 3. Compare battery margins across all active drones to decide critical vs proactive RTB
+    surpluses: Dict[int, float] = {}
+    for d in active_drones:
+        if d.id == ego.id:
+            surpluses[d.id] = float(d.battery) - rtb_energy_needed
+        else:
+            d_min_dist = float(np.min(all_path_dists[d.id]))
+            d_req = max(
+                low_thresh * 0.65, _compute_rtb_energy_required(d_min_dist, grid)
+            )
+            surpluses[d.id] = float(d.battery) - d_req
+
+    my_surplus = surpluses[ego.id]
+    n_busy_chargers = len(busy_drone_ids)
+
+    # Check if any active teammate is critically low while all pads are currently full
+    peer_critical_waiting = any(
+        (d.id != ego.id) and (d.id not in busy_drone_ids) and (surpluses[d.id] <= 3.0)
+        for d in active_drones
+    )
+
+    # Dynamic release threshold: release early if yielding to a dying peer or finishing map
+    cov_pct = grid.combined_coverage_pct
+    if ego.is_charging or already_docking:
+        if peer_critical_waiting and n_busy_chargers >= n_pads and ego.battery >= 68.0:
+            mem["target_charge_pct"] = 68.0
+        elif cov_pct >= 95.0 and ego.battery >= max(62.0, rtb_energy_needed + 22.0):
+            mem["target_charge_pct"] = max(62.0, rtb_energy_needed + 22.0)
+    else:
+        mem["target_charge_pct"] = (
+            max(65.0, rtb_energy_needed + 25.0) if cov_pct >= 94.0 else resume_thresh
+        )
+
+    # Evaluate whether `ego` should initiate RTB now
+    critical_rtb = my_surplus <= 0.0
+
+    proactive_rtb = False
+    if (
+        not critical_rtb
+        and n_active > 1
+        and n_busy_chargers < n_pads
+        and cov_pct < 96.0
+    ):
+        # Measure fleet congestion and how tightly clustered peer battery levels are
+        congestion_ratio = n_active / max(1, n_pads)
+        close_battery_peers = sum(
+            1
+            for d in active_drones
+            if d.id != ego.id
+            and d.id not in busy_drone_ids
+            and abs(float(d.battery) - float(ego.battery)) <= 16.0
+        )
+        proactive_window = min(
+            28.0,
+            9.0 * max(0.0, congestion_ratio - 1.0) + 5.5 * close_battery_peers,
+        )
+
+        # Rank non-charging active drones by battery margin (lowest surplus goes first)
+        uncommitted = [
+            d for d in active_drones if d.id == ego.id or d.id not in busy_drone_ids
+        ]
+        uncommitted.sort(key=lambda d: (surpluses[d.id], float(d.battery), d.id))
+        my_urgency_rank = next(
+            (idx for idx, d in enumerate(uncommitted) if d.id == ego.id),
+            len(uncommitted),
+        )
+        free_pad_slots = max(0, n_pads - n_busy_chargers)
+
+        if my_surplus <= proactive_window and my_urgency_rank < free_pad_slots:
+            proactive_rtb = True
+
+    # 4. Hysteresis latch: stay committed until target_charge_pct is reached
+    if (
+        ego.is_charging
         or already_docking
-    )
-    if not needs_charge:
+        or critical_rtb
+        or proactive_rtb
+        or (mem["rtb_committed"] and ego.battery < mem["target_charge_pct"])
+    ):
+        mem["rtb_committed"] = True
+        if ego.is_charging or already_docking:
+            mem["mode"] = "charging"
+        elif critical_rtb:
+            mem["mode"] = "critical_rtb"
+        elif proactive_rtb:
+            mem["mode"] = "proactive_stagger"
+    else:
+        mem["rtb_committed"] = False
+        mem["assigned_pad_idx"] = None
+        mem["mode"] = "explore"
         return None
 
-    target_z = 0.08 if horiz_dist < 0.75 else 2.4
-    return np.array([float(nearest_pad[0]), float(nearest_pad[1]), target_z])
+    # 5. Compute deconflicted landing slot on the chosen pad so drones never collide on pad
+    pad_xy = grid.charging_stations[pad_idx]
+    slot_offsets = np.array(
+        [[0.0, 0.0], [0.34, 0.0], [-0.34, 0.0], [0.0, 0.34], [0.0, -0.34]],
+        dtype=np.float64,
+    )
+    if pad_load[pad_idx] == 0 and not (ego.is_charging or already_docking):
+        slot_xy = pad_xy
+    else:
+        slot_xy = pad_xy + slot_offsets[(ego.id % 4) + 1]
+
+    horiz_dist = float(np.linalg.norm(slot_xy - ego.pos[:2]))
+    target_z = 0.08 if horiz_dist < 0.72 else 2.4
+    return np.array([float(slot_xy[0]), float(slot_xy[1]), target_z])
+
+
+def _active_exploring_peers(peers: List[DroneState]) -> List[DroneState]:
+    """Filters out docked/charging peers so airborne drones cover their territory."""
+    return [
+        p for p in peers if p.active and not p.is_charging and float(p.pos[2]) >= 0.85
+    ]
 
 
 # =====================================================================
@@ -311,7 +654,7 @@ def _update_drone_memory(
 
 
 # =====================================================================
-# REGISTERED COVERAGE ALGORITHMS
+# REGISTERED COVERAGE ALGORITHMS (BASE + BATTERY-AWARE)
 # =====================================================================
 
 
@@ -404,22 +747,52 @@ def simple_ergodic_coverage(
 def battery_aware_patrol(
     ego: DroneState, peers: List[DroneState], grid: CoverageGrid
 ) -> np.ndarray:
-    """Battery-aware patrol: checks RTB charging hysteresis before running `patrol`."""
-    charge_wp = manage_battery_rtb(ego, grid, low_thresh=30.0, resume_thresh=95.0)
+    """Battery-aware patrol with cooperative, distance-aware RTB charging."""
+    charge_wp = manage_battery_rtb(
+        ego, peers, grid, low_thresh=25.0, resume_thresh=92.0
+    )
     if charge_wp is not None:
         return charge_wp
-    return sector_patrol_coverage(ego, peers, grid)
+    return sector_patrol_coverage(ego, _active_exploring_peers(peers), grid)
 
 
 @register_algorithm("battery_voronoi")
 def battery_aware_voronoi(
     ego: DroneState, peers: List[DroneState], grid: CoverageGrid
 ) -> np.ndarray:
-    """Battery-aware Voronoi: checks RTB charging hysteresis before running `voronoi`."""
-    charge_wp = manage_battery_rtb(ego, grid, low_thresh=30.0, resume_thresh=95.0)
+    """Battery-aware Voronoi with cooperative, distance-aware RTB charging."""
+    charge_wp = manage_battery_rtb(
+        ego, peers, grid, low_thresh=25.0, resume_thresh=92.0
+    )
     if charge_wp is not None:
         return charge_wp
-    return voronoi_coverage(ego, peers, grid)
+    return voronoi_coverage(ego, _active_exploring_peers(peers), grid)
+
+
+@register_algorithm("battery_frontier")
+def battery_aware_frontier(
+    ego: DroneState, peers: List[DroneState], grid: CoverageGrid
+) -> np.ndarray:
+    """Battery-aware frontier exploration with cooperative, distance-aware RTB charging."""
+    charge_wp = manage_battery_rtb(
+        ego, peers, grid, low_thresh=25.0, resume_thresh=92.0
+    )
+    if charge_wp is not None:
+        return charge_wp
+    return frontier_coverage(ego, _active_exploring_peers(peers), grid)
+
+
+@register_algorithm("battery_ergodic")
+def battery_aware_ergodic(
+    ego: DroneState, peers: List[DroneState], grid: CoverageGrid
+) -> np.ndarray:
+    """Battery-aware spectral ergodic coverage with cooperative, distance-aware RTB charging."""
+    charge_wp = manage_battery_rtb(
+        ego, peers, grid, low_thresh=25.0, resume_thresh=92.0
+    )
+    if charge_wp is not None:
+        return charge_wp
+    return simple_ergodic_coverage(ego, _active_exploring_peers(peers), grid)
 
 
 @register_algorithm("charge_test")
