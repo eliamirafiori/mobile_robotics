@@ -778,7 +778,7 @@ class SimConfig:
     """Decoupled runtime settings controlling any simulation execution."""
 
     num_drones: int = 4
-    max_steps: int = 2500
+    max_steps: int = 5000
     battery_enabled: bool = False  # Toggle battery drain & charging scenario
     failure_step: Optional[int] = None  # Optional forced failure step (e.g. 500)
     sensor_type: str = "stereo"  # "mono" or "stereo"
@@ -789,10 +789,10 @@ class SimConfig:
     enable_astar_routing: Optional[bool] = (
         None  # None -> auto-ON for hard walls, OFF for soft
     )
-    battery_drain_base: float = 0.045  # % per physics step (hover/avionics)
-    battery_drain_vel: float = 0.025  # extra % per physics step at max speed
-    battery_charge_rate: float = 0.35  # % per physics step on pad (35%/sec)
-    scale_battery_with_size: bool = True  # Scales endurance for large arenas (>16m)
+    battery_drain_base: float = 0.060  # % per physics step (6.0%/s hover/avionics)
+    battery_drain_vel: float = 0.035  # extra % per physics step at 7.0 m/s (+3.5%/s)
+    battery_charge_rate: float = 0.35  # % per physics step on pad (35.0%/s)
+    scale_battery_with_size: bool = False  # Fixed battery capacity across arena sizes
     mode: str = "headless"  # "headless" or "visual"
     show_assignment: bool = True
     save_slam_data: bool = False
@@ -1499,6 +1499,9 @@ class SwarmMetricsTracker:
                 "total_charging_time_sec": round(total_charge_time, 2),
                 "battery_depletion_failures": depleted_count,
                 "surviving_drones": f"{active_count}/{len(drones)}",
+                "survival_rate_pct": round(
+                    100.0 * active_count / max(1, len(drones)), 2
+                ),
             },
         }
 
@@ -2014,16 +2017,19 @@ class SwarmSimulator:
                 continue
 
             on_pad = False
-            if has_pads and d.pos[2] <= 0.45:
+            max_z = 0.55 if d.is_charging else 0.45
+            max_r = self.grid.pad_radius * (1.15 if d.is_charging else 1.0)
+            if has_pads and d.pos[2] <= max_z:
                 pad_dists = np.linalg.norm(
                     self.grid.charging_stations - d.pos[:2], axis=1
                 )
-                on_pad = bool(np.min(pad_dists) <= self.grid.pad_radius)
+                on_pad = bool(np.min(pad_dists) <= max_r)
 
             if on_pad and d.battery < 100.0:
                 if not d.is_charging:
                     d.charge_visits += 1
                 d.is_charging = True
+                self.data.qvel[d.id * 6 + 2] *= 0.5  # Damp vertical landing bounce
                 d.battery = min(100.0, d.battery + self.config.battery_charge_rate)
                 d.charge_time += dt
             else:
@@ -2282,8 +2288,79 @@ def run_benchmark_suite(
                     f"[{map_spec.name:<16} | {map_spec.shape:<7} | {scenario:<12} | {algo_name:<15}] "
                     f"Cov: {cov['final_coverage_pct']:5.1f}% | T95: {str(t95):>6}s | "
                     f"Energy: {bat['total_energy_drained_pct']:6.1f}% | "
-                    f"Docks: {bat['total_charging_dockings']:2d} | Crashes: {bat['battery_depletion_failures']}"
+                    f"Docks: {bat['total_charging_dockings']:2d} | "
+                    f"Surv: {bat['surviving_drones']} | Crashes: {bat['battery_depletion_failures']}"
                 )
+
+    for scenario in scenarios_list:
+        scen_runs = [r for r in all_reports if r["scenario_mode"] == scenario]
+        if not scen_runs:
+            continue
+        agg_rows = []
+        for algo_name in algorithms:
+            runs = [r for r in scen_runs if r["algorithm"] == algo_name]
+            avg_cov = float(
+                np.mean(
+                    [r["coverage_time_metrics"]["final_coverage_pct"] for r in runs]
+                )
+            )
+            runs_complete = sum(
+                1
+                for r in runs
+                if r["coverage_time_metrics"]["final_coverage_pct"] >= 99.8
+            )
+            avg_surv = float(
+                np.mean(
+                    [r["battery_management_metrics"]["survival_rate_pct"] for r in runs]
+                )
+            )
+            zero_death = sum(
+                1
+                for r in runs
+                if r["battery_management_metrics"]["battery_depletion_failures"] == 0
+            )
+            avg_time = float(
+                np.mean(
+                    [r["coverage_time_metrics"]["total_sim_time_sec"] for r in runs]
+                )
+            )
+            agg_rows.append(
+                (
+                    algo_name,
+                    avg_cov,
+                    runs_complete,
+                    len(runs),
+                    avg_surv,
+                    zero_death,
+                    avg_time,
+                )
+            )
+
+        # Priority: 1. Coverage -> 2. Survival Rate -> 3. Time
+        agg_rows.sort(
+            key=lambda x: (
+                99.8 if x[1] >= 99.8 else round(x[1], 2),
+                round(x[4], 2),
+                -round(x[6], 2),
+            ),
+            reverse=True,
+        )
+        print(
+            f"\n--- Leaderboard [{scenario}] (Priority: 1. Coverage -> 2. Survival Rate -> 3. Time) ---"
+        )
+        for rank, (
+            name,
+            cov_m,
+            n_done,
+            n_tot,
+            surv_m,
+            n_alive_maps,
+            t_m,
+        ) in enumerate(agg_rows, 1):
+            print(
+                f"#{rank} {name:<16} | Cov: {cov_m:6.2f}% ({n_done}/{n_tot} >=99.8%) | "
+                f"Survival: {surv_m:6.2f}% ({n_alive_maps}/{n_tot} zero-death) | Time: {t_m:5.2f}s"
+            )
 
     json_path = os.path.join(out_dir, "benchmark_summary.json")
     with open(json_path, "w", encoding="utf-8") as f:
@@ -2312,6 +2389,8 @@ def run_benchmark_suite(
         "total_charging_dockings",
         "total_charging_time_sec",
         "battery_depletion_failures",
+        "surviving_drones",
+        "survival_rate_pct",
     ]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -2362,6 +2441,8 @@ def run_benchmark_suite(
                     "total_charging_dockings": bat["total_charging_dockings"],
                     "total_charging_time_sec": bat["total_charging_time_sec"],
                     "battery_depletion_failures": bat["battery_depletion_failures"],
+                    "surviving_drones": bat["surviving_drones"],
+                    "survival_rate_pct": bat["survival_rate_pct"],
                 }
             )
 
