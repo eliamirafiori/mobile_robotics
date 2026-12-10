@@ -26,6 +26,12 @@ docker run --rm -it --gpus all -e MUJOCO_GL=egl -v "${PWD}:/workspace" drone-swa
   --steps 3500 --out-dir complex_benchmark_results
 ```
 
+```powershell
+docker run --rm -it --gpus all -e MUJOCO_GL=egl -v "${PWD}:/workspace" drone-swarm-mujoco `
+  python src/run_swarm.py --benchmark --dataset complex_maps `
+  --steps 3500 --out-dir complex_benchmark_results_rtb
+```
+
 #### Inspect a Single Map Visually (Preset, Random, or JSON Dataset File)
 
 ```powershell

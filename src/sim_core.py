@@ -1079,6 +1079,184 @@ class CoverageGrid:
         return float(covered) / self.total_free_cells * 100.0
 
 
+def print_simulation_params(
+    config: SimConfig,
+    maps: Optional[Sequence[MapSpec]] = None,
+    algorithms: Optional[Dict[str, AlgoFn]] = None,
+    scenarios: Optional[Iterable[str]] = None,
+    timestep_sec: float = 0.01,
+    out_dir: Optional[str] = None,
+) -> None:
+    """Prints all physics, timing, drone dynamics, battery, sensor, and map parameters."""
+    dt_ms = timestep_sec * 1000.0
+    physics_hz = 1.0 / timestep_sec
+    max_sim_sec = config.max_steps * timestep_sec
+    max_sim_ms = config.max_steps * dt_ms
+
+    # Control & perception update periods (hardcoded in SwarmSimulator.run)
+    cam_interval_steps = 4
+    plan_interval_steps = 10
+    kp, kd, ctrl_mass = 6.0, 4.5, 1.2
+    acc_clip = 7.0
+    max_axis_speed = acc_clip / kd  # Steady-state speed where kp*err_clip == kd*v
+    max_diag_speed = max_axis_speed * float(np.sqrt(2.0))
+
+    # Camera geometry & ground footprint at cruise_altitude
+    cam = CameraSpec(sensor_type=config.sensor_type)
+    tan_y = float(np.tan(np.deg2rad(cam.fovy * 0.5)))
+    tan_x = tan_y * cam.aspect
+    fovx_deg = float(2.0 * np.rad2deg(np.arctan(tan_x)))
+    foot_y = 2.0 * config.cruise_altitude * tan_y
+    foot_x = 2.0 * config.cruise_altitude * tan_x
+    stereo_overlap_x = max(
+        0.0, foot_x - (cam.baseline if cam.sensor_type == "stereo" else 0.0)
+    )
+
+    # Map-dependent scaling summary
+    map_list = list(maps) if maps else []
+    sizes = sorted({float(m.size) for m in map_list}) if map_list else [16.0]
+    scales = [
+        max(1.0, s / 16.0) if config.scale_battery_with_size else 1.0 for s in sizes
+    ]
+    min_scale, max_scale = min(scales), max(scales)
+
+    v_drain_ref = 7.0
+    hover_drain_step = config.battery_drain_base
+    cruise_drain_step = config.battery_drain_base + config.battery_drain_vel * min(
+        1.0, max_axis_speed / v_drain_ref
+    )
+    charge_rate_sec = config.battery_charge_rate * physics_hz
+    full_charge_sec = 100.0 / max(charge_rate_sec, 1e-9)
+
+    print("\n" + "=" * 78)
+    print("SIMULATION ENVIRONMENT PARAMETERS")
+    print("=" * 78)
+
+    print("1. TIMING, INTEGRATOR & LOOP RATES:")
+    print(
+        f"   - Physics timestep (dt)    : {timestep_sec:.4f} s ({dt_ms:.1f} ms/step | {physics_hz:.0f} Hz)"
+    )
+    print(f"   - Integrator / Gravity     : RK4 | [0.0, 0.0, -9.81] m/s^2")
+    print(
+        f"   - Max horizon (max_steps)  : {config.max_steps} steps ({max_sim_sec:.2f} s | {max_sim_ms:,.0f} ms)"
+    )
+    print(
+        f"   - Early-stop condition     : Combined coverage >= 99.8% or 0 active drones"
+    )
+    print(
+        f"   - Camera / map update      : every {cam_interval_steps} steps ({cam_interval_steps * dt_ms:.1f} ms | {physics_hz / cam_interval_steps:.1f} Hz), belief decay = 0.25/hit (min 0.05)"
+    )
+    print(
+        f"   - Planner & A* replanning  : every {plan_interval_steps} steps ({plan_interval_steps * dt_ms:.1f} ms | {physics_hz / plan_interval_steps:.1f} Hz)"
+    )
+    if config.save_slam_data:
+        print(
+            f"   - SLAM capture interval    : every {config.slam_interval} steps ({config.slam_interval * dt_ms:.1f} ms | {physics_hz / config.slam_interval:.1f} Hz)"
+        )
+
+    print("2. SWARM, DRONE DYNAMICS & FLIGHT CONTROLLER:")
+    print(f"   - Swarm size (num_drones)  : {config.num_drones} drones")
+    print(
+        f"   - Chassis / Mass           : 0.44 x 0.44 x 0.12 m box (geom mass 1.0 kg, ctrl mass {ctrl_mass:.1f} kg)"
+    )
+    print(f"   - Cruise altitude          : {config.cruise_altitude:.2f} m")
+    print(
+        f"   - PD gains & accel clamp   : kp = {kp:.1f} s^-2, kd = {kd:.1f} s^-1, accel_cmd in [-{acc_clip:.1f}, +{acc_clip:.1f}] m/s^2"
+    )
+    print(
+        f"   - Actuator force limits    : fx, fy in [-25.0, +25.0] N | fz in [-25.0, +35.0] N"
+    )
+    print(
+        f"   - Max steady-state speed   : {max_axis_speed:.2f} m/s per axis ({max_diag_speed:.2f} m/s diagonal)"
+    )
+    if config.comm_radius is not None:
+        print(f"   - P2P comm radius          : {config.comm_radius:.2f} m (fixed)")
+    else:
+        comm_vals = sorted({max(9.0, 0.60 * s) for s in sizes})
+        comm_str = " / ".join(f"{c:.2f} m" for c in comm_vals)
+        print(
+            f"   - P2P comm radius          : auto max(9.0, 0.60 * size) -> {comm_str}"
+        )
+    fail_str = (
+        f"step {config.failure_step} ({config.failure_step * dt_ms:.0f} ms / {config.failure_step * timestep_sec:.2f} s)"
+        if config.failure_step is not None
+        else "Disabled"
+    )
+    print(f"   - Forced failure (Drone 0) : {fail_str}")
+
+    print("3. BATTERY & CHARGING PHYSICS:")
+    print(
+        f"   - Size endurance scaling   : {'Enabled' if config.scale_battery_with_size else 'Disabled'} (scale = max(1.0, size/16.0) -> {min_scale:.2f}x..{max_scale:.2f}x)"
+    )
+    print(
+        f"   - Base hover drain (raw)   : {hover_drain_step:.4f} %/step ({hover_drain_step * physics_hz:.2f} %/s | {hover_drain_step / dt_ms:.5f} %/ms)"
+    )
+    print(
+        f"   - Vel extra drain (raw)    : +{config.battery_drain_vel:.4f} %/step at {v_drain_ref:.1f} m/s "
+        f"(+{config.battery_drain_vel * physics_hz:.2f} %/s max; +{config.battery_drain_vel * (max_axis_speed / v_drain_ref) * physics_hz:.2f} %/s at {max_axis_speed:.2f} m/s)"
+    )
+    for s, sc in zip(sizes, scales):
+        eff_hover = (hover_drain_step * physics_hz) / sc
+        eff_cruise = (cruise_drain_step * physics_hz) / sc
+        endurance = 100.0 / eff_cruise
+        print(
+            f"     * Effective @ {s:.0f}m ({sc:.2f}x): hover = {eff_hover:.2f} %/s | "
+            f"cruise@{max_axis_speed:.2f}m/s = {eff_cruise:.2f} %/s (~{endurance:.1f} s endurance)"
+        )
+    print(
+        f"   - Charging rate            : {config.battery_charge_rate:.3f} %/step ({charge_rate_sec:.1f} %/s | 0->100% in {full_charge_sec:.2f} s)"
+    )
+    print(
+        f"   - Docking condition        : altitude z <= 0.45 m and horiz_dist <= pad_radius (0.85 m default)"
+    )
+
+    print("4. DOWNWARD CAMERA & PERCEPTION:")
+    print(
+        f"   - Sensor type & baseline   : {cam.sensor_type} (baseline = {cam.baseline:.2f} m)"
+    )
+    print(
+        f"   - Resolution & FOV         : {cam.width}x{cam.height} px | FOV = {fovx_deg:.1f} deg (H) x {cam.fovy:.1f} deg (V)"
+    )
+    print(
+        f"   - Depth range              : [{cam.min_depth:.2f} m, {cam.max_depth:.2f} m]"
+    )
+    print(
+        f"   - Footprint @ z={config.cruise_altitude:.2f}m     : {foot_x:.2f} m x {foot_y:.2f} m (effective stereo width {stereo_overlap_x:.2f} m)"
+    )
+
+    if map_list:
+        shapes = sorted({m.shape for m in map_list})
+        wall_modes = sorted({m.wall_mode for m in map_list})
+        resolutions = sorted({m.resolution for m in map_list})
+        obs_counts = [len(m.obstacles) for m in map_list]
+        pad_counts = sorted({len(m.charging_stations) for m in map_list})
+        astar_str = (
+            str(config.enable_astar_routing)
+            if config.enable_astar_routing is not None
+            else "auto (ON for hard walls, OFF for soft)"
+        )
+        print("5. BENCHMARK DATASET, NAVIGATION & SUITE:")
+        print(
+            f"   - Maps ({len(map_list)} total)          : shapes = {', '.join(shapes)} | wall_mode = {', '.join(wall_modes)}"
+        )
+        print(
+            f"   - Grid size & resolution   : size = {', '.join(f'{s:.0f}m' for s in sizes)} | res = {', '.join(f'{r}x{r}' for r in resolutions)}"
+        )
+        print(
+            f"   - Obstacles / Pads per map : obstacles = {min(obs_counts)}..{max(obs_counts)} | charging stations = {', '.join(map(str, pad_counts))}"
+        )
+        print(f"   - A* concave routing       : {astar_str}")
+    if scenarios is not None:
+        print(f"   - Battery scenarios        : {', '.join(scenarios)}")
+    if algorithms is not None:
+        print(
+            f"   - Algorithms ({len(algorithms)})           : {', '.join(algorithms.keys())}"
+        )
+    if out_dir is not None:
+        print(f"   - Output directory         : {out_dir}")
+    print("=" * 78)
+
+
 def apply_obstacle_clearance(
     target_xy: np.ndarray, grid: CoverageGrid, clearance: float = 1.3
 ) -> np.ndarray:
@@ -2056,6 +2234,13 @@ def run_benchmark_suite(
         mode="headless", save_plots=False, verbose=False
     )
     scenarios_list = list(scenarios)
+    print_simulation_params(
+        config=template,
+        maps=maps,
+        algorithms=algorithms,
+        scenarios=scenarios_list,
+        out_dir=out_dir,
+    )
     all_reports: List[dict] = []
 
     print(
