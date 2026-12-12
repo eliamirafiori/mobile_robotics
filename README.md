@@ -59,6 +59,14 @@ docker run --rm -it --gpus all `
   python rl_swarm_env.py --mode headless --scenario flat
 ```
 
+```powershell
+docker run --rm -it --gpus all `
+  -e MUJOCO_GL=egl `
+  -v "${PWD}:/workspace" `
+  drone-swarm-mujoco `
+  python src/mappo_agent.py --episodes 400 --steps 5000 --save-path mappo_policy.pt
+```
+
 ## Visual Mode
 
 ```powershell

@@ -789,8 +789,8 @@ class SimConfig:
     enable_astar_routing: Optional[bool] = (
         None  # None -> auto-ON for hard walls, OFF for soft
     )
-    battery_drain_base: float = 0.030  # % per physics step (6.0%/s hover/avionics)
-    battery_drain_vel: float = 0.020  # extra % per physics step at 7.0 m/s (+3.5%/s)
+    battery_drain_base: float = 0.045  # % per physics step (6.0%/s hover/avionics)
+    battery_drain_vel: float = 0.030  # extra % per physics step at 7.0 m/s (+3.5%/s)
     battery_charge_rate: float = 0.35  # % per physics step on pad (35.0%/s)
     scale_battery_with_size: bool = False  # Fixed battery capacity across arena sizes
     mode: str = "headless"  # "headless" or "visual"

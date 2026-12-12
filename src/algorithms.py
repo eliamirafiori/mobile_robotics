@@ -13,6 +13,7 @@ Register any new algorithm with `@register_algorithm("name")`:
 import heapq
 from typing import Callable, Dict, List, Optional, Tuple
 import numpy as np
+import os
 
 from sim_core import CoverageGrid, DroneState, apply_obstacle_clearance
 
@@ -674,3 +675,46 @@ def charge_shuttle(
         return np.array([float(landing_xy[0]), float(landing_xy[1]), target_z])
 
     return np.array([float(cruise_xy[0]), float(cruise_xy[1]), 2.4])
+
+
+_MAPPO_POLICY = None
+_MAPPO_LOADED_PATH: Optional[str] = None
+
+
+@register_algorithm("mappo")
+def mappo_coverage(
+    ego: DroneState, peers: List[DroneState], grid: CoverageGrid
+) -> np.ndarray:
+    """Decentralized execution of the trained CTDE MAPPO policy."""
+    global _MAPPO_POLICY, _MAPPO_LOADED_PATH
+    import torch
+    from mappo_agent import (
+        MAPPOActorCritic,
+        build_local_observation,
+        decode_action_to_waypoint,
+    )
+
+    ckpt_path = "mappo_policy.pt"
+    if _MAPPO_POLICY is None or _MAPPO_LOADED_PATH != ckpt_path:
+        net = MAPPOActorCritic()
+        if os.path.exists(ckpt_path):
+            net.load_state_dict(torch.load(ckpt_path, map_location="cpu"))
+        net.eval()
+        _MAPPO_POLICY = net
+        _MAPPO_LOADED_PATH = ckpt_path
+
+    # Fall back to cooperative heuristic if no trained checkpoint exists yet
+    if not os.path.exists(ckpt_path):
+        charge_wp = manage_battery_rtb(ego, grid, peers=peers)
+        return (
+            charge_wp
+            if charge_wp is not None
+            else sector_patrol_coverage(ego, peers, grid)
+        )
+
+    pad_dists = _query_pad_path_distances(ego.pos[:2], grid)
+    obs = build_local_observation(ego, peers, grid, pad_dists)
+    with torch.no_grad():
+        obs_t = torch.tensor(obs[None, :], dtype=torch.float32)
+        action, _, _ = _MAPPO_POLICY.act(obs_t, deterministic=True)
+    return decode_action_to_waypoint(int(action.item()), ego, grid)
