@@ -34,6 +34,24 @@ To test the performance of every approach, different maps are needed. In the cod
 
 ## ALGORITHMS
 
-The implemented approaches are now explained below.
+The implemented approaches are now explained below. It's important to know that the Light Simulation Engine hosts the `Uncertainty Map`. This is the belief map that drones share when their are near enough to each other, their share what they have explored, what they are somehow sure to have seen, and what they are missing to explore. Then, the a max pool operation is performed and that is the resulting `Uncertainty Map` at each simulation step.
+
+**NOTE**: for each cell a value between `1` and `0` is assigned, `1` if it is completely unexplored, `0` if it is surely explored.
 
 ### VORONOI
+
+### PATROL
+
+### FRONTIER
+
+### ERGODIC
+
+### CTDE MAPPO (RL)
+
+## RESULTS
+
+### NORMAL SCENARIO
+
+### BATTERY SCENARIO
+
+## CONCLUSIONS
