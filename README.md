@@ -1,5 +1,9 @@
 # Elia Mirafiori - Mobile Robotics
 
+Elia Mirafiori VR537643
+
+[elia.mirafiori@studenti.univr.it](mailto:elia.mirafiori@studenti.univr.it)
+
 ## Build Image
 
 ```powershell
