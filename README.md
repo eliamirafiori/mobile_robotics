@@ -17,19 +17,12 @@ docker run --rm -it --gpus all -e MUJOCO_GL=egl -v "${PWD}:/workspace" drone-swa
   python src/run_swarm.py --generate-dataset complex_maps --num-maps 14 --grid-size 20 --grid-res 40 --wall-mode hard --obstacles 4 --stations 2 --seed 42
 ```
 
-#### Benchmark Algorithms Across Your Dataset (Both Battery Scenarios)
+#### Benchmark Algorithms Across The Dataset (Both Battery Scenarios)
 
 ```powershell
 docker run --rm -it --gpus all -e MUJOCO_GL=egl -v "${PWD}:/workspace" drone-swarm-mujoco `
   python src/run_swarm.py --benchmark --dataset complex_maps `
-  --algos voronoi frontier patrol battery_patrol battery_voronoi ergodic_basic `
-  --steps 3500 --out-dir complex_benchmark_results
-```
-
-```powershell
-docker run --rm -it --gpus all -e MUJOCO_GL=egl -v "${PWD}:/workspace" drone-swarm-mujoco `
-  python src/run_swarm.py --benchmark --dataset complex_maps `
-  --steps 5000 --out-dir high_drain_benchmark
+  --steps 5000 --out-dir benchmark
 ```
 
 #### Inspect a Single Map Visually (Preset, Random, or JSON Dataset File)
@@ -41,23 +34,7 @@ docker run --rm -it --gpus all -e MUJOCO_GL=glfw -e DISPLAY=:0 `
   python src/run_swarm.py --algo battery_patrol --map maps_dataset/map_000.json --battery --mode visual --steps 3500
 ```
 
-### RL
-
-```powershell
-docker run --rm -it --gpus all `
-  -e MUJOCO_GL=egl `
-  -v "${PWD}:/workspace" `
-  drone-swarm-mujoco `
-  python rl_swarm_env.py --train --timesteps 150000 --scenario flat
-```
-
-```powershell
-docker run --rm -it --gpus all `
-  -e MUJOCO_GL=egl `
-  -v "${PWD}:/workspace" `
-  drone-swarm-mujoco `
-  python rl_swarm_env.py --mode headless --scenario flat
-```
+## RL
 
 ```powershell
 docker run --rm -it --gpus all `
@@ -101,9 +78,9 @@ docker run --rm -it --gpus all -e MUJOCO_GL=glfw -e DISPLAY=:0 `
 ## FIXES
 
 - [x] Non fare la media MEAN tra le mappe di incertezza, ma dare priorità alla certezza MAX dei droni
-- [] FINIRE AREA COVERAGE
-- [] IMPLEMENTARE STRATEGIA ERGODIC
-- [] IMPLEMENTARE RL
+- [x] FINIRE AREA COVERAGE
+- [x] IMPLEMENTARE STRATEGIA ERGODIC
+- [x] IMPLEMENTARE RL
 
 ## INFO
 
