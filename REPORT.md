@@ -38,11 +38,44 @@ The implemented approaches are now explained below. It's important to know that 
 
 **NOTE**: for each cell a value between `1` and `0` is assigned, `1` if it is completely unexplored, `0` if it is surely explored.
 
-### VORONOI
-
 ### PATROL
 
+The Patrol algorithm uses a very simple logic.
+A drone that uses this approach, keeps the previous assigned target by checking the following conditions:
+
+- The current target is far enough to not be within the drone's camera FOV
+- The nearest cell from the drone to reach the target is free from other drones
+- The uncertainty of the nearest cell is above the 0.25 threshold, meaning it has not been visited before by any drone
+
+Otherwise, the drone updates its target by following logic:
+
+- It searches from all the cells the ones that have not been visited, these cells become the candidates cells
+- It computes the distances from its position to the candidates cells
+- If there are cells with the same distances, a tie breaker is used to select one of them in order to not stall
+- It computes the distance from its position to the other drones in range
+- Both of the computed distances are used to compute a score assigned to the candidates
+- The candidates with the higher score is then selected as the new target
+
+### VORONOI
+
+The Voronoi algorithm applies the Voronoi diagram to the map. Each region is assigned to a drone and computed at every step, in this way it's possible to distribute the workload in an efficient way if an event (a drone fails, a drone drains its battery, etc.) occurs during the area coverage.
+
+A drone using this approach follows this logic:
+
+- It computes the distance from its position to all the map cells
+- It computes the distance from its position to all the other drones
+- It takes both the previous distances to define its coverage zone in the map by comparig the cells distances with the drones distances
+- After defining its coverage zone, it computes the centroid of the zone and applies a small hysteresis
+- All of these data are then used to compute the sweep points to cover, like an oscillation to cover the area around a target cell.
+
 ### FRONTIER
+
+The Frontier algorithm is an attempt to apply Information Gain to the Area Coverage task. It's one of the best performing algorithms among the one tested in this project.
+
+A drone using this approach follows this sequence of steps:
+
+- It retrieves the unexplored cells by keeping the cells with an uncertainty above the 0.25 threshold
+- 
 
 ### ERGODIC
 
