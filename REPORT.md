@@ -6,7 +6,7 @@ Elia Mirafiori VR537643
 
 ## INTRODUCTION
 
-This project tries to compare different approaches with multiple drones to cover area in a defined region. The main goal is to verify if it possible to implement an advanced approach, like Ergodic and MARL, and make them perform better than an heuristic method such as Voronoi. Another important task that I wanted to cover is Battery Management, this is a real-world problem that has to be defined and scoped; with this project I've tried to implement a Battery Management Policy to see how each method differ to the others in a battery drain scenario.
+This project tries to compare different approaches with multiple drones to cover area in a defined region. The main goal is to verify if it is possible to implement an advanced approach, like Ergodic and MARL, and make them perform better than a heuristic method such as Voronoi. Another important task that I wanted to cover is Battery Management, this is a real-world problem that has to be defined and scoped; with this project I've tried to implement a Battery Management Policy to see how each method differ to the others in a battery drain scenario.
 Due to hardware limitations, I had to build a Light Simulation Engine, based on `MuJoCo`, that allowed me to test and verify existing coverage methods.
 This Light Simulation Engine has been developed with the use of Generative AI, meanwhile the approaches tested have been implemented taking as a reference their online explanations.
 
@@ -14,7 +14,7 @@ This Light Simulation Engine has been developed with the use of Generative AI, m
 
 The Light Simulation Engine uses the `MuJoCo` physics engine and allows me to focus on the world settings.
 In this way, I've been able to tune different parameters such as the drone's tech specifications (dimension, weight, etc.), sensors equipped by the drone and its specs (stereo camera, FOV, etc.), battery usage (idle battery drain, movement battery drain, recharging time, etc.).
-Fine tuning these parameters allowed me to verify and test different hypotesis araised during the development of coverage approaches. An example: In the Battery Management Scenario I've noticed that the approaches that did not manage the battery were performing better compared to ones managing it, so I fine tuned the world parameters to adjust this behavior and make as realistic as possible.
+Fine tuning these parameters allowed me to verify and test different hypotheses that arose during the development of coverage approaches. An example: In the Battery Management Scenario I've noticed that the approaches that did not manage the battery were performing better compared to ones managing it, so I fine tuned the world parameters to adjust this behavior and make it as realistic as possible.
 
 ## CODEBASE
 
@@ -23,18 +23,18 @@ Since I work on different PCs, I decided to make this project as portable as pos
 
 ## SCENARIOS
 
-In order to see how different algorithms behave in different conditions, I prepared two different scanerios:
+In order to see how different algorithms behave in different conditions, I prepared two different scenarios:
 
 1. `NORMAL`: in this scenario there is no battery drain, so Battery Management is not necessary. It's used to see how the algorithms cover the area in a region, how much time do they take, and how they distribute workload between drones.
-2. `BATTERY`: in this scenario there is battery drain, so Battery Management is necessary. Here the maps present two docking pads, where drones must fly over and park in order to charge their batteries. Here the algorithms are wrapped by a Battery Management Policy, this policy is the same for each algorithms, in this way there are no bias caused by it and the performance is bounded to the algorithm itself.
+2. `BATTERY`: in this scenario there is battery drain, so Battery Management is necessary. Here the maps present two docking pads, where drones must fly over and park in order to charge their batteries. Here the algorithms are wrapped by a Battery Management Policy, this policy is the same for each algorithm, in this way there are no bias caused by it and the performance is bounded to the algorithm itself.
 
 ## MAPS
 
-To test the performance of every approach, different maps are needed. In the codebase there is a utilify function that allows researchers to generate N maps with different shapes and save them locally. These maps have also M obstacles, this modifier allows researchers to see how an algorithm behaves with obstacles.
+To test the performance of every approach, different maps are needed. In the codebase there is a utility function that allows researchers to generate N maps with different shapes and save them locally. These maps have also M obstacles, this modifier allows researchers to see how an algorithm behaves with obstacles.
 
 ## ALGORITHMS
 
-The implemented approaches are now explained below. It's important to know that the Light Simulation Engine hosts the `Uncertainty Map`. This is the belief map that drones share when their are near enough to each other, their share what they have explored, what they are somehow sure to have seen, and what they are missing to explore. Then, the a max pool operation is performed and that is the resulting `Uncertainty Map` at each simulation step.
+The implemented approaches are now explained below. It's important to know that the Light Simulation Engine hosts the `Uncertainty Map`. This is the belief map that drones share when they are near enough to each other, they share what they have explored, what they are somehow sure to have seen, and what they are missing to explore. Then, a max pool operation is performed and that is the resulting `Uncertainty Map` at each simulation step.
 
 **NOTE**: for each cell a value between `1` and `0` is assigned, `1` if it is completely unexplored, `0` if it is surely explored.
 
@@ -64,7 +64,7 @@ A drone using this approach follows this logic:
 
 - It computes the distance from its position to all the map cells
 - It computes the distance from its position to all the other drones
-- It takes both the previous distances to define its coverage zone in the map by comparig the cells distances with the drones distances
+- It takes both the previous distances to define its coverage zone in the map by comparing the cells distances with the drones distances
 - After defining its coverage zone, it computes the centroid of the zone and applies a small hysteresis
 - All of these data are then used to compute the sweep points to cover, like an oscillation to cover the area around a target cell.
 
@@ -87,7 +87,7 @@ A drone using this approach follows this sequence of steps:
 
 ### ERGODIC
 
-The Ergodic algorithm is one of the most complex ones, since it uses Advanced Information Gain methods. The one used in this project compute the next 3D waypoint using Spectral Multiscale Coverage.
+The Ergodic algorithm is one of the most complex ones, since it uses Advanced Information Gain methods. The one used in this project computes the next 3D waypoint using Spectral Multiscale Coverage.
 
 A drone using this approach does:
 
@@ -125,6 +125,9 @@ From an engineering and real-world deployment perspective, this planar waypoint 
 
 For collision avoidance, static safety is enforced uniformly across all planners: candidate waypoints are projected outside a `1.3 m` safety buffer around obstacles and arena walls (`apply_obstacle_clearance`), and an A* grid router (`0.55 m` wall clearance) guides drones around concave corners in `hard`-wall arenas without crashing. Inter-drone separation, on the other hand, is handled implicitly at the planning layer, through spatial partitioning (`Voronoi`), peer-proximity penalties (`Patrol`, `Frontier`, `MAPPO`), or repulsive trajectory statistics (`Ergodic`), rather than a dedicated low-level velocity-obstacle controller.
 
+![Figure 1: Benchmark Arena Topologies, Dynamic Voronoi Partitioning, and A* Corner Routing](assets/fig1_arena_topologies_and_voronoi.png)
+*Figure 1: Overview of the seven 20 m × 20 m benchmark topologies on a 40 × 40 grid (left) and dynamic 4-drone Voronoi partitioning with A\* concave wall routing vs. straight-line Euclidean return distance in a hard-wall U-shape arena (right).*
+
 ### NORMAL SCENARIO
 
 In the `NORMAL` scenario (`no_battery`), drones operate without energy drain, isolating pure spatial exploration efficiency, workload distribution, and convergence speed. Because battery management is inactive, the `battery_*` wrapped policies behave identically to their base counterparts:
@@ -142,6 +145,9 @@ Key observations from the `NORMAL` scenario:
 - **Steps to completion:** **Voronoi** and **Patrol** are the fastest approaches, completing all `14/14` maps in an average of `1,865` steps (`18.65 s`) and `1,934` steps (`19.34 s`), respectively. **Ergodic** also achieves `100%` task completion (`14/14` maps), requiring `2,559` steps (`25.59 s`) on average because its Fourier gradient continuously smooths coverage across the whole arena rather than snapping directly to isolated remaining cells.
 - **Individual drone path length and tail latency:** **Voronoi** minimizes the maximum distance traveled by individual drones because dynamic partitioning confines each drone to its own local region, preventing cross-map transit. Conversely, **Frontier** reaches `90%` coverage quickly (`12.10 s`), but its global Information Gain utility causes drones to jump back and forth across the map to chase small residual pockets (`< 1%` unvisited cells), inflating individual path lengths and pushing `8/14` maps to the `5,000`-step timeout (`4,006` mean steps).
 - **CTDE MAPPO behavior:** Without battery constraints, **MAPPO** reaches an average coverage of `66.40%` (peaking at `88.34%` on `l_shape` and `86.95%` on `ellipse`, while struggling on `cross` at `40.74%` and `circle` at `43.69%`), hitting the `5,000`-step limit on all maps. Because its `8`-sector directional macro-actions aggregate local uncertainty coarsely, the policy covers large open zones early (`50%` coverage in `20.59 s` on average) but suffers from "last-mile" exploration inefficiency, repeatedly revisiting partially explored sectors instead of targeting isolated unvisited cells.
+
+![Figure 2: NORMAL Scenario Coverage Speed and Completion Steps](assets/fig2_normal_scenario_performance.png)
+*Figure 2: Unconstrained energy (NORMAL) benchmark across 14 maps: (A) mean coverage convergence across milestone thresholds and (B) distribution of simulation steps to reach ≥ 99.8% coverage.*
 
 ### BATTERY SCENARIO
 
@@ -162,15 +168,24 @@ In the `BATTERY` scenario (`with_battery`), drones experience continuous idle an
 Key observations and root-cause diagnostics from the `BATTERY` scenario:
 
 - **Single-charge sprint vs. premature RTB overhead:** On compact topologies (`cross`, `ellipse`, `circle`, `ring`), fast path-minimizing planners like **Voronoi (Unwrapped)** and **Patrol (Unwrapped)** frequently complete the entire arena in `9.89–19.25 s`—before a single battery pack is exhausted—achieving `98.74%–98.82%` mean coverage and `57.14%–64.29%` survival (`8–9/14` zero-death maps) with `0` dockings. In contrast, the external Battery Management Policy triggers early opportunistic docking at up to `48%` state-of-charge, pulling drones off coverage mid-sweep even on fast maps. This doubles average mission duration to `3,048–3,720` steps (`30.5–37.2 s`), increases total fleet energy consumption (`417.96%–491.05%`), triggers `1–6` mission timeouts per planner, and reduces survival (`21.43%–39.29%`).
-- **2-pad queueing bottleneck (`1/4` survivor pattern):** Across `Battery Patrol`, `Battery Voronoi`, and `Battery Ergodic`, `6` out of `14` maps terminate with exactly `1/4` surviving drones (`25%` map survival) despite executing `19–33` dockings. Because four drones share only `2` charging pads and drain at synchronized rates, multiple low-battery drones converge on the pads simultaneously without slot reservation, hovering above occupied pads at `6.0 %/s` idle drain until depleting mid-air.
+- **2-pad queueing bottleneck (`1/4` survivor pattern):** Across `Battery Patrol`, `Battery Voronoi`, and `Battery Ergodic`, `6` out of `14` maps terminate with exactly `1/4` surviving drones (`25%` map survival) despite executing `19–33` dockings. Because four drones share only `2` charging pads and drain at synchronized rates, multiple low-battery drones converge on the pads simultaneously without slot reservation, hovering above occupied pads at `4.5 %/s` idle drain until depleting mid-air.
 - **Euclidean vs. navigable path distance on concave and obstructed maps:** Although the planner exposes obstacle-aware Dijkstra pad distance fields, the baseline RTB threshold relies on straight-line Euclidean distance (`11.0 + 1.35 * horiz_dist`). On concave arenas (`u_shape`, `l_shape`, `ring`) and obstacle-dense `square` maps, A* detours around `hard` walls exceed that Euclidean reserve, causing drones to run out of energy mid-transit (`0/4` survival with `0` dockings on `map_000_square` and `map_003_u_shape` for `Battery Voronoi` and `Battery Ergodic`).
 - **Path efficiency impact on unwrapped survival:** When battery management is disabled, trajectory length directly governs fleet survival: **Frontier (Unwrapped)** loses `52/56` drones (`7.14%` survival) and **Ergodic (Unwrapped)** loses `39/56` (`30.36%` survival) due to cross-arena transit, whereas **Voronoi (Unwrapped)** retains `64.29%` of its fleet (`9/14` maps with zero deaths) thanks to its localized Voronoi cells.
 - **CTDE MAPPO in battery-constrained runs:** When evaluated with its trained RL checkpoint, **MAPPO** reaches `70.40%` mean coverage in `2,176` steps (`21.76 s`) before all four drones deplete (`0` dockings, `0.00%` survival). Conditioning on `battery_enabled = 1` shifts its policy toward faster outward exploration on shapes like `cross` (`78.08%` vs. `40.74%` in `NORMAL`), outperforming its `NORMAL` coverage in less than half the time; however, without longer curriculum training or stronger terminal landing rewards, the agent fails to execute precision descents onto the charging pads under time pressure. *(Note: when no trained checkpoint is loaded, `mappo` falls back to `battery_patrol`.)*
 
+![Figure 3: BATTERY Scenario Sprint vs. RTB Trade-Off](assets/fig3_battery_scenario_tradeoffs.png)
+*Figure 3: Energy-constrained (BATTERY) benchmark comparing (A) fleet survival rate and mean final coverage against (B) mission duration, cumulative fleet energy drained, and charging pad dockings.*
+
+![Figure 4: Topological Sensitivity in BATTERY Scenario](assets/fig4_per_shape_heatmap_comparison.png)
+*Figure 4: Per-topology breakdown of (A) mean final coverage and (B) fleet survival rate in the BATTERY scenario across convex, concave, and courtyard arenas.*
+
 ## CONCLUSIONS
 
 I want to conclude this report by making some considerations about the overall project and the simulation setup that has been used.
-In the `NORMAL` scenario, we can appreciate how different algorithms solve the same problem with different performances. It's important to note that the Ergodic and Reinforcement Learning approaches have not been extensively studied and optimized, so a more advanced implementation of these two algorithms could have provided a different outcome.
-Meanwhile, in the `BATTERY` scenario, the results are clearly altered by the world parameters, because the results obtained are unsatisfying. This outcome could have been influenced by the battery drain parameters chosen during the simulation world setup, but also by the Battery Management Policy and the Retrun-to-Base logic adopted for all the algorithms.
-Due to time and hardware constraints, this project represents a good base line for future works on the Multi Agent Area Coverage problem in Robotics.
-Future works could be centered on more Advanced Ergodic and Multi-Agent Reinforcement Learrning approaches, since these fields have not been extensively studied yet.
+
+In the `NORMAL` scenario, the experiments clearly highlight how different coordination strategies trade off speed against global coverage, with localized heuristics like Voronoi and Patrol completing all maps fastest, while Frontier, Ergodic, and CTDE MAPPO illustrate the challenges of tail latency and fine-grained exploration.
+
+In the `BATTERY` scenario, the results remain constrained by the chosen drain rates, the two-pad charging bottleneck, and the shared Return-To-Base policy, allowing unwrapped path-minimizing methods to outperform their battery-managed counterparts on compact arenas.
+Even with these limitations in the energy-constrained runs, this codebase and simulation testbed establish a reproducible baseline for multi-agent area coverage in robotics.
+
+Future work can build directly on this foundation by refining the battery scheduling policy to prevent pad queueing and exploring more advanced Ergodic and Multi-Agent Reinforcement Learning architectures.
