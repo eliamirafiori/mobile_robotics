@@ -75,11 +75,13 @@ The Frontier algorithm is an attempt to apply Information Gain to the Area Cover
 A drone using this approach follows this sequence of steps:
 
 - It retrieves the unexplored cells by keeping the cells with an uncertainty above the 0.25 threshold
-- TODO: candidate index
+- It retrieves the unexplored cells by keeping the cells with an uncertainty above the 0.25 threshold
+- It extracts the indices of the unvisited cells and, when more than 80 exist, applies a small seeded jitter to break uncertainty ties across the arena and subsamples the top 80 candidates to keep the subsequent distance computations lightweight
+- It computes the distances from the candidates cells to the free cells
 - It computes the distances from the candidates cells to the free cells
 - It computes the Information Gain value from the distances cells and the free unexplored cells
-- It computes the distances from the drone to the cendidates cells
-- It computes a momentum taking into account the distances from the candidates cells to the tagerget cell
+- It computes the distances from the drone to the candidates cells
+- It computes a momentum taking into account the distances from the candidates cells to the target cell
 - It computes a penalty based on the distance from the drone to the other drones
 - In the end, it computes a utility value that expresses how useful is taking a specific target by combining all the previous data
 
@@ -89,9 +91,29 @@ The Ergodic algorithm is one of the most complex ones, since it uses Advanced In
 
 A drone using this approach does:
 
-- 
+- It computes the arena bounding box to normalize coordinates into [0, 1]^2
+- It builds target probability distribution from unvisited cells
+- It projects the target density onto the Fourier basis to get the target coefficients
+- It updates drones' trajectory statistics
+- It computes the spatial gradient of the ergodic metric at the drone's position
+- It computes the safe waypoint that is the step along the negative gradient to reduce the ergodic metric
 
 ### CTDE MAPPO (RL)
+
+The Centralized Training - Decentralized Execution Multi-Agent Proximal Policy Optimization algorithm leverages Reinforcement Learning to address the Area Coverage task with multiple drones. Unlike the heuristic approaches—which rely on fixed rules and an external Battery Management wrapper, MAPPO trains a single neural policy capable of jointly handling area exploration, inter-drone coordination, and charging station contention. During training, a Centralized Critic accesses the full global state of the swarm to accurately evaluate multi-agent credit assignment. During execution, each drone runs a shared Decentralized Actor independently using only its local belief data and messages from peers within communication range.
+
+A drone using this approach follows this sequence of steps:
+
+- It builds a scale-invariant and shape-invariant local observation vector (`38` features) combining its normalized kinematics (position, velocity, altitude, wall distance), battery level, charging status, and fraction of locally explored free cells
+- It augments the observation with charging station telemetry for each pad, including relative position, obstacle-aware A* path distance, estimated return energy, and the number of peers currently docked or inbound
+- It aggregates local spatial awareness across `8` angular sectors around the drone, computing the mean cell uncertainty (using the `0.25` exploration threshold) and peer proximity density in each direction, along with its normalized drone ID to break symmetry during pad contention
+- It passes the observation through the shared Actor network to select one of `11` discrete tactical macro-actions:
+  - **Explore** (`8` directional actions): selects the highest-scoring unvisited cell inside the chosen angular sector and projects it safely away from walls and obstacles
+  - **Standoff Hover** (`1` action): holds position at cruise altitude to minimize velocity-based battery drain while waiting for an occupied charging pad to clear
+  - **Return-To-Base** (`2` actions): routes toward Pad `0` or Pad `1` at cruise altitude and descends to land once above the pad
+- It converts the selected macro-action into a 3D target waypoint passed to the flight controller
+
+To train the policy across randomized arena shapes, obstacle layouts, and both `NORMAL` and `BATTERY` scenarios, the Centralized Critic evaluates a `54`-dimensional global state (combining the local observation with global combined coverage and the battery/charging status of all drones) using Generalized Advantage Estimation (GAE). The reward function balances fast exploration with fleet survival by rewarding newly discovered free cells, granting a completion bonus at `99.8%` coverage, and penalizing battery depletion crashes, pad camping above `95%` charge, and hovering over already occupied pads.
 
 ## RESULTS
 
