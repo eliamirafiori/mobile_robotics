@@ -75,9 +75,21 @@ The Frontier algorithm is an attempt to apply Information Gain to the Area Cover
 A drone using this approach follows this sequence of steps:
 
 - It retrieves the unexplored cells by keeping the cells with an uncertainty above the 0.25 threshold
-- 
+- TODO: candidate index
+- It computes the distances from the candidates cells to the free cells
+- It computes the Information Gain value from the distances cells and the free unexplored cells
+- It computes the distances from the drone to the cendidates cells
+- It computes a momentum taking into account the distances from the candidates cells to the tagerget cell
+- It computes a penalty based on the distance from the drone to the other drones
+- In the end, it computes a utility value that expresses how useful is taking a specific target by combining all the previous data
 
 ### ERGODIC
+
+The Ergodic algorithm is one of the most complex ones, since it uses Advanced Information Gain methods. The one used in this project compute the next 3D waypoint using Spectral Multiscale Coverage.
+
+A drone using this approach does:
+
+- 
 
 ### CTDE MAPPO (RL)
 
