@@ -100,7 +100,7 @@ A drone using this approach does:
 
 ### CTDE MAPPO (RL)
 
-The Centralized Training - Decentralized Execution Multi-Agent Proximal Policy Optimization algorithm leverages Reinforcement Learning to address the Area Coverage task with multiple drones. Unlike the heuristic approaches—which rely on fixed rules and an external Battery Management wrapper, MAPPO trains a single neural policy capable of jointly handling area exploration, inter-drone coordination, and charging station contention. During training, a Centralized Critic accesses the full global state of the swarm to accurately evaluate multi-agent credit assignment. During execution, each drone runs a shared Decentralized Actor independently using only its local belief data and messages from peers within communication range.
+The Centralized Training - Decentralized Execution Multi-Agent Proximal Policy Optimization algorithm leverages Reinforcement Learning to address the Area Coverage task with multiple drones. Unlike the heuristic approaches, which rely on fixed rules and an external Battery Management wrapper, MAPPO trains a single neural policy capable of jointly handling area exploration, inter-drone coordination, and charging station contention. During training, a Centralized Critic accesses the full global state of the swarm to accurately evaluate multi-agent credit assignment. During execution, each drone runs a shared Decentralized Actor independently using only its local belief data and messages from peers within communication range.
 
 A drone using this approach follows this sequence of steps:
 
